@@ -4,6 +4,7 @@ import {KeyboardAPI, KeyboardValue} from './keyboard-api';
 import {useEffect, useRef, useState} from 'react';
 import {setTestMatrixEnabled} from 'src/store/settingsSlice';
 import {ConnectedDevice, TestKeyState} from 'src/types/types';
+import {keepsDefaultWhileTesting} from './a11y-keyboard';
 
 const invertTestKeyState = (s: TestKeyState) =>
   s === TestKeyState.KeyDown ? TestKeyState.KeyUp : TestKeyState.KeyDown;
@@ -110,11 +111,18 @@ export const useMatrixTest = (
     };
   }, [startTest, selectedDefinition, api]);
 
+  // Tab, and Enter/Space on a link or button, keep their normal action so a
+  // keyboard user can leave the Test tab; the matrix test reads switch state
+  // over HID, so the key is still tested.
   const downHandler = (evt: KeyboardEvent) => {
-    evt.preventDefault();
+    if (!keepsDefaultWhileTesting(evt)) {
+      evt.preventDefault();
+    }
   };
   const upHandler = (evt: KeyboardEvent) => {
-    evt.preventDefault();
+    if (!keepsDefaultWhileTesting(evt)) {
+      evt.preventDefault();
+    }
   };
 
   useEffect(() => {

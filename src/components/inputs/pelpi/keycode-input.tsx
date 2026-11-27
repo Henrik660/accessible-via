@@ -6,14 +6,25 @@ import {AccentButton} from '../accent-button';
 import {KeycodeModal} from '../custom-keycode-modal';
 import type {PelpiInput} from './input';
 
-export const PelpiKeycodeInput: React.FC<PelpiInput<{}>> = (props) => {
+export const PelpiKeycodeInput: React.FC<
+  PelpiInput<{}> & {
+    // What the keycode is for ("Rotate Clockwise"), so the button is not
+    // announced as a bare keycode.
+    label?: string;
+  }
+> = (props) => {
   const [showModal, setShowModal] = React.useState(false);
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
+  const current = anyKeycodeToString(props.value, basicKeyToByte, byteToKey);
 
   return (
     <>
-      <AccentButton onClick={() => setShowModal(true)}>
-        {anyKeycodeToString(props.value, basicKeyToByte, byteToKey)}
+      <AccentButton
+        onClick={() => setShowModal(true)}
+        aria-label={props.label ? `${props.label}: ${current}` : undefined}
+        aria-haspopup="dialog"
+      >
+        {current}
       </AccentButton>
       {showModal && (
         <KeycodeModal

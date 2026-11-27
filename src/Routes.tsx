@@ -13,10 +13,18 @@ import {getRenderMode, getShowConsoleTab} from './store/settingsSlice';
 import {useLocation} from 'wouter';
 import {HIDConsole} from './components/panes/hid-console';
 import styled from 'styled-components';
+import {Announcer} from './components/a11y/announcer';
+import {SecondKeyboardNotice} from './components/a11y/keyboard-notice';
 
+// Hide the outline for mouse clicks only. Keyboard focus keeps a visible ring,
+// which the original blanket "outline: none" took away from everyone.
 const GlobalStyle = createGlobalStyle`
-  *:focus {
+  *:focus:not(:focus-visible) {
     outline: none;
+  }
+  *:focus-visible {
+    outline: 2px solid var(--color_accent);
+    outline-offset: 2px;
   }
 `;
 
@@ -48,7 +56,9 @@ export default () => {
     <>
         <TestContext.Provider value={testContextState}>
           <GlobalStyle />
+          <Announcer />
           {hasHIDSupport && <UnconnectedGlobalMenu />}
+          {hasHIDSupport && <SecondKeyboardNotice />}
           <CanvasRouter />
 
           <Home hasHIDSupport={hasHIDSupport}>

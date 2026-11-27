@@ -23,6 +23,10 @@ import {
 import type {DefinitionVersion} from '@the-via/reader';
 import {resolveDefinitionName} from 'src/utils/definition-name';
 import {
+  formatDefinitionError,
+  makeReaderPromise,
+} from 'src/utils/definition-file';
+import {
   ControlRow,
   Label,
   SubLabel,
@@ -123,41 +127,10 @@ const UploadIcon = styled.div`
   }
 `;
 
-const makeReaderPromise = (file: File): Promise<[string, string]> => {
-  return new Promise((res, rej) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (!reader.result) return rej();
-      res([file.name, reader.result.toString()]);
-    };
-    reader.onerror = rej;
-    reader.onabort = rej;
-    reader.readAsBinaryString(file);
-  });
-};
-
 const isVIADefinition = (
   definition: VIADefinitionV2 | VIADefinitionV3 | null | undefined,
 ): definition is VIADefinitionV2 | VIADefinitionV3 => {
   return isVIADefinitionV2(definition) || isVIADefinitionV3(definition);
-};
-
-const formatDefinitionError = (
-  fileName: string,
-  error: {
-    instancePath?: string;
-    dataPath?: string;
-    schemaPath?: string;
-    keyword?: string;
-    message?: string;
-  },
-) => {
-  if (error.keyword === 'not' && error.schemaPath === '#/allOf/0/not') {
-    return `${fileName} keycodes: qmk_lighting cannot be combined with explicit QMK lighting keycode modules`;
-  }
-
-  const path = error.instancePath || error.dataPath;
-  return `${fileName} ${path ? path + ': ' : 'Object: '}${error.message}`;
 };
 
 const STANDARD_LIGHTING_MENU_IDS = [

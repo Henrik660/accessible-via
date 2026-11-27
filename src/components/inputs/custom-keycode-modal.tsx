@@ -1,4 +1,5 @@
-import {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
+import {VisuallyHidden} from '../a11y/visually-hidden';
 import styled from 'styled-components';
 import {AccentButton, PrimaryAccentButton} from './accent-button';
 import {AutocompleteItem} from './autocomplete-keycode';
@@ -139,6 +140,19 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = (props) => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const selectedDevice = useAppSelector(getSelectedConnectedDevice);
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Focus the text field on open, and give focus back to whatever opened the
+  // dialog when it closes, so a keyboard user is not dropped at the page top.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+    return () => {
+      if (opener && document.contains(opener)) {
+        opener.focus();
+      }
+    };
+  }, []);
   if (!selectedDefinition || !selectedDevice) {
     return null;
   }
@@ -177,19 +191,58 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = (props) => {
   });
 
   const isValid = inputIsValid(inputValue, basicKeyToByte);
+  const confirm = () => {
+    if (isValid) {
+      props.onConfirm(
+        keycodeFromInput(inputValue as any, basicKeyToByte) as any,
+      );
+    }
+  };
   return (
     <ModalBackground>
-      <ModalContainer>
-        <PromptText>
+      <ModalContainer
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="via-keycode-modal-prompt"
+        onKeyDown={(evt: React.KeyboardEvent) => {
+          // Escape closes the dialog, unless it is only closing the
+          // suggestion list, which downshift handles on the input itself.
+          if (evt.key === 'Escape' && !isOpen) {
+            evt.preventDefault();
+            props.onExit();
+          }
+        }}
+      >
+        <PromptText id="via-keycode-modal-prompt">
           {t('Please enter your desired QMK keycode or hex code:')}
         </PromptText>
         <div>
           <div>
             <TextInput
-              {...getInputProps()}
+              {...getInputProps({
+                ref: inputRef,
+                onKeyDown: (evt: React.KeyboardEvent) => {
+                  // Enter confirms when it is not picking a suggestion.
+                  if (
+                    evt.key === 'Enter' &&
+                    (!isOpen || highlightedIndex === -1)
+                  ) {
+                    evt.preventDefault();
+                    (evt.nativeEvent as any).preventDownshiftDefault = true;
+                    confirm();
+                  }
+                },
+              })}
               type="text"
+              aria-labelledby="via-keycode-modal-prompt"
+              aria-describedby="via-keycode-modal-validity"
               placeholder={defaultInput || 'KC_NO, 0xFF, etc.'}
             />
+            <VisuallyHidden id="via-keycode-modal-validity">
+              {inputValue && !isValid
+                ? t('Not a recognised keycode yet')
+                : ''}
+            </VisuallyHidden>
           </div>
           <AutocompleteContainer
             {...getMenuProps()}
@@ -214,14 +267,7 @@ export const KeycodeModal: React.FC<KeycodeModalProps> = (props) => {
         </div>
         <RowDiv>
           <AccentButton onClick={props.onExit}>{t('Cancel')}</AccentButton>
-          <PrimaryAccentButton
-            disabled={!isValid}
-            onClick={() => {
-              props.onConfirm(
-                keycodeFromInput(inputValue as any, basicKeyToByte) as any,
-              );
-            }}
-          >
+          <PrimaryAccentButton disabled={!isValid} onClick={confirm}>
             {t('Confirm')}
           </PrimaryAccentButton>
         </RowDiv>

@@ -96,6 +96,8 @@ const VIACustomControl = (props: VIACustomControlProps) => {
   const {t} = useTranslation();
   const {content, type, options, value} = props as any;
   const [name, ...command] = content;
+  // The row's visible label is a separate element; give it to the control.
+  const label = props.label ? t(props.label) : undefined;
   switch (type) {
     case 'label': {
       return (
@@ -110,6 +112,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       const buttonOption: any[] = options || [1];
       return (
         <AccentButton
+          aria-label={label ? `${label}: ${t('Click')}` : undefined}
           onClick={() => props.updateValue(name, ...command, buttonOption[0])}
         >
           {t('Click')}
@@ -134,6 +137,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       );
       return (
         <AccentRange
+          aria-label={label}
           min={bounds.min}
           max={bounds.max}
           value={getRangeValue(props.value, options[1])}
@@ -144,6 +148,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
     case 'keycode': {
       return (
         <PelpiKeycodeInput
+          label={label}
           value={shiftTo16Bit([props.value[0], props.value[1]])}
           meta={{}}
           setValue={(val: number) =>
@@ -156,6 +161,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       const toggleOptions: any[] = options || [0, 1];
       return (
         <AccentSlider
+          label={label}
           isChecked={valueIsChecked(toggleOptions[1], props.value)}
           onChange={(val) =>
             props.updateValue(
@@ -181,6 +187,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       return (
         <AccentSelect
           /*width={250}*/
+          aria-label={label}
           onChange={(option: any) =>
             option && props.updateValue(name, ...command, +option.value)
           }

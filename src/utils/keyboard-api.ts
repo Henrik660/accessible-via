@@ -16,6 +16,11 @@ export {KeyboardValue} from './keyboard-values';
 // VIA Command IDs
 
 const COMMAND_START = 0x00; // This is really a HID Report ID
+// How long to wait for a reply to one command before giving up on it.
+const RESPONSE_TIMEOUT_MS = 2000;
+// Keychron's raw HID extension (keyboards/keychron/common/keychron_raw_hid.h).
+const KEYCHRON_GET_DEFAULT_LAYER = 0xa3;
+export const KEYCHRON_VENDOR_ID = 0x3434;
 const PER_KEY_RGB_CHANNEL_COMMAND = [0, 1];
 
 enum APICommand {
@@ -225,7 +230,9 @@ export class KeyboardAPI {
   }
 
   async getByteBuffer(): Promise<Uint8Array> {
-    return this.getHID().readP();
+    // A VIA keyboard answers in milliseconds, and over a wireless link well
+    // under a second. Waiting forever let one silent device hang the scan.
+    return this.getHID().readWithTimeout(RESPONSE_TIMEOUT_MS);
   }
 
   async getProtocolVersion() {
@@ -234,6 +241,25 @@ export class KeyboardAPI {
       return shiftTo16Bit([hi, lo]);
     } catch (e) {
       return -1;
+    }
+  }
+
+  // Keychron firmware only: the default layer, i.e. the one its Mac/Windows
+  // switch selected (KC_GET_DEFAULT_LAYER in Keychron's keychron_raw_hid.h; a
+  // read, it changes nothing). Null if the keyboard does not answer it. Do not
+  // send this to other vendors' keyboards: 0xA3 is free for any firmware to
+  // use for its own commands.
+  async getKeychronDefaultLayer(): Promise<number | null> {
+    try {
+      const [, layer] = await this.hidCommand(
+        KEYCHRON_GET_DEFAULT_LAYER,
+        [],
+        'KEYCHRON_GET_DEFAULT_LAYER',
+        false,
+      );
+      return layer;
+    } catch (e) {
+      return null;
     }
   }
 

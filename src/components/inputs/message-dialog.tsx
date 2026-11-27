@@ -1,4 +1,4 @@
-import {PropsWithChildren, useCallback, useEffect, useRef} from 'react';
+import {PropsWithChildren, useCallback, useEffect, useId, useRef} from 'react';
 import styled from 'styled-components';
 import {AccentButton} from './accent-button';
 import {ModalContainer, PromptText} from './dialog-base';
@@ -33,10 +33,15 @@ export const MessageDialog: React.FC<
     onConfirm?(): void;
     onCancel?(): void;
     confirmLabel?: string;
+    // Spoken as the dialog's name when it opens.
+    title?: string;
   }>
 > = (props) => {
   const {t} = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
+  // The message is the dialog's description, so a screen reader reads it when
+  // focus lands on the button; without this only "OK, button" was announced.
+  const messageId = useId();
   const closeModal = useCallback(() => {
     if (ref.current) {
       ref.current.close();
@@ -57,13 +62,15 @@ export const MessageDialog: React.FC<
   return (
     <MessageDialogContainer
       ref={ref}
+      aria-label={props.title ? t(props.title) : undefined}
+      aria-describedby={messageId}
       onCancel={(evt) => {
         evt.preventDefault();
         props.onCancel?.();
       }}
     >
       <ModalContainer>
-        <PromptText>{props.children}</PromptText>
+        <PromptText id={messageId}>{props.children}</PromptText>
         <Controls>
           <AccentButton
             onClick={() => {

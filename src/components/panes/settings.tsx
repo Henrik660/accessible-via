@@ -148,6 +148,7 @@ export const Settings = () => {
               <Label>{t('Show Design tab')}</Label>
               <Detail>
                 <AccentSlider
+                  label={t('Show Design tab')}
                   onChange={() => dispatch(toggleCreatorMode())}
                   isChecked={showDesignTab}
                 />
@@ -157,6 +158,7 @@ export const Settings = () => {
               <Label>{t('Show HID Console tab')}</Label>
               <Detail>
                 <AccentSlider
+                  label={t('Show HID Console tab')}
                   onChange={() => dispatch(toggleConsoleTab())}
                   isChecked={showConsoleTab}
                 />
@@ -166,6 +168,7 @@ export const Settings = () => {
               <Label>{t('Fast Key Mapping')}</Label>
               <Detail>
                 <AccentSlider
+                  label={t('Fast Key Mapping')}
                   onChange={() => dispatch(toggleFastRemap())}
                   isChecked={!disableFastRemap}
                 />
@@ -175,6 +178,7 @@ export const Settings = () => {
               <Label>{t('Slider Mode')}</Label>
               <Detail>
                 <AccentSelect
+                  aria-label={t('Slider Mode')}
                   defaultValue={showSliderModeDefaultValue}
                   options={ShowSliderModeOptions}
                   onChange={(option: any) => {
@@ -187,6 +191,7 @@ export const Settings = () => {
               <Label>{t('Light Mode')}</Label>
               <Detail>
                 <AccentSlider
+                  label={t('Light Mode')}
                   onChange={() => dispatch(toggleThemeMode())}
                   isChecked={themeMode === 'light'}
                 />
@@ -196,6 +201,7 @@ export const Settings = () => {
               <Label>{t('Keycap Theme')}</Label>
               <Detail>
                 <AccentSelect
+                  aria-label={t('Keycap Theme')}
                   defaultValue={themeDefaultValue}
                   options={themeSelectOptions}
                   onChange={(option: any) => {
@@ -208,6 +214,7 @@ export const Settings = () => {
               <Label>{t('Render Mode')}</Label>
               <Detail>
                 <AccentSelect
+                  aria-label={t('Render Mode')}
                   defaultValue={renderModeDefaultValue}
                   options={renderModeOptions}
                   onChange={(option: any) => {
@@ -222,6 +229,7 @@ export const Settings = () => {
               <Detail>
                 {selectedDevice ? (
                   <AccentSlider
+                  label={t('Show Diagnostic Information')}
                     onChange={() => setShowDiagnostics(!showDiagnostics)}
                     isChecked={showDiagnostics}
                   />

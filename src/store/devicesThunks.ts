@@ -43,8 +43,8 @@ import type {
 } from 'src/types/types';
 import {createRetry} from 'src/utils/retry';
 import {extractDeviceInfo, logAppError} from './errorsSlice';
-import {tryForgetDevice} from 'src/shims/node-hid';
 import {isAuthorizedDeviceConnected} from 'src/utils/type-predicates';
+import {tryForgetDevice} from 'src/shims/node-hid';
 import {loadFirmwareVersion, loadKeycodesVersion} from './firmwareSlice';
 import {loadDefinitionName} from './definitionNameSlice';
 import {KeycodesVersionProtocolError} from 'src/utils/keycodes-version';
@@ -164,6 +164,11 @@ export const reloadConnectedDevices =
             deviceInfo,
           }),
         );
+        // Report it once, then drop the browser's permission for it. Kept
+        // authorized, a device that never answers (a wireless receiver, say)
+        // added a response timeout to every scan and brought the warning
+        // back on every visit. Authorizing it again retries it.
+        tryForgetDevice(device);
       });
     }
     dispatch(
@@ -191,11 +196,17 @@ export const reloadConnectedDevices =
       ),
     );
 
+    // Pair each device with its own protocol version before filtering. This
+    // used to filter first and then index protocolVersions by the position in
+    // the filtered list, so a device that did not answer (-1) earlier in the
+    // list handed its -1 to the next one: a protocol 12 keyboard after a
+    // silent wireless receiver was taken to need a V2 definition, and its V3
+    // definition file never matched.
     const authorizedDevices: AuthorizedDevice[] = recognisedDevices
-      .filter((_, i) => protocolVersions[i] !== -1)
-      .map((device, idx) => {
+      .map((device, i) => ({device, protocol: protocolVersions[i]}))
+      .filter(({protocol}) => protocol !== -1)
+      .map(({device, protocol}) => {
         const {path, productId, vendorId, productName} = device;
-        const protocol = protocolVersions[idx];
         return {
           path,
           productId,
@@ -235,10 +246,11 @@ export const reloadConnectedDevices =
 
     dispatch(updateUnresolvedDefinitionDevices(unresolvedDefinitionDevices));
 
-    // Remove authorized devices that we could not find definitions for
-    authorizedDevices
-      .filter((device) => !isAuthorizedDeviceConnected(device, newDefinitions))
-      .forEach(tryForgetDevice);
+    // Devices we could not find definitions for used to be forgotten here,
+    // which revoked the browser's permission: after loading the definition
+    // file the user had to go through the device chooser all over again, and
+    // nothing said so. They stay authorized now, so loading a definition
+    // connects the keyboard straight away.
 
     const validDevicesArr = Object.entries(connectedDevices);
     validDevicesArr.forEach(([path, d]) => {

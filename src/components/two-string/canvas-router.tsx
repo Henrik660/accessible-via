@@ -98,6 +98,7 @@ export const CanvasRouter = () => {
   return (
     <>
       <div
+        aria-hidden="true"
         style={{
           height: 500,
           width: '100%',

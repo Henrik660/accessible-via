@@ -44,11 +44,22 @@ export const UnconnectedGlobalMenu = () => {
         if (pane.key === 'console' && !showConsoleTab) return null;
         if (pane.key === 'debug' && !showDebugPane) return null;
         return (
+          // wouter clones an element child instead of rendering its own <a>,
+          // so without this explicit anchor the "link" was a bare <span>:
+          // not focusable, and not a link to assistive technology.
           <Link key={pane.key} to={pane.path}>
-            <CategoryIconContainer $selected={pane.path === location}>
-              <FontAwesomeIcon size={'xl'} icon={pane.icon} />
-              <CategoryMenuTooltip>{t(pane.title)}</CategoryMenuTooltip>
-            </CategoryIconContainer>
+            <a
+              aria-label={t(pane.title)}
+              aria-current={pane.path === location ? 'page' : undefined}
+            >
+              <CategoryIconContainer
+                $selected={pane.path === location}
+                aria-hidden="true"
+              >
+                <FontAwesomeIcon size={'xl'} icon={pane.icon} />
+                <CategoryMenuTooltip>{t(pane.title)}</CategoryMenuTooltip>
+              </CategoryIconContainer>
+            </a>
           </Link>
         );
       },
@@ -57,7 +68,7 @@ export const UnconnectedGlobalMenu = () => {
 
   return (
     <React.Fragment>
-      <GlobalContainer>
+      <GlobalContainer as="nav" aria-label={t('Main')}>
         <ErrorLink />
         {Panes}
         <LanguageSelect />

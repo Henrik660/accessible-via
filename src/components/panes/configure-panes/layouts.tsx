@@ -34,6 +34,7 @@ const LayoutControl: React.FC<{
         <Detail>
           <AccentSelect
             /*width={150}*/
+            aria-label={t(label)}
             value={options[selectedOption]}
             options={options}
             onChange={(option: any) => {
@@ -51,6 +52,7 @@ const LayoutControl: React.FC<{
         <Label>{t(labels)}</Label>
         <Detail>
           <AccentSlider
+            label={t(labels)}
             isChecked={!!selectedOption}
             onChange={(val) => onChange(+val)}
           />

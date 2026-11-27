@@ -44,10 +44,13 @@ const Slider = styled.span<{$ischecked?: boolean}>`
 type Props = {
   isChecked: boolean;
   onChange: (val: boolean) => void;
+  // What the switch turns on, for screen readers: the visible text next to it
+  // is a separate element and is not tied to the checkbox.
+  label?: string;
 };
 
 export function AccentSlider(props: Props) {
-  const {isChecked, onChange} = props;
+  const {isChecked, onChange, label} = props;
 
   const [isHiddenChecked, setIsHiddenChecked] = React.useState(isChecked);
   const ref = useRef<HTMLInputElement>(null);
@@ -57,13 +60,12 @@ export function AccentSlider(props: Props) {
     setIsHiddenChecked(isChecked);
   }, [isChecked]);
 
+  // This used to blur() the checkbox after each change, which threw keyboard
+  // focus back to the top of the page every time Space was pressed on it.
   const hiddenOnChange = () => {
     const newIsChecked = !isChecked;
     setIsHiddenChecked(newIsChecked);
     onChange(newIsChecked);
-    if (ref.current) {
-      ref.current.blur();
-    }
   };
 
   return (
@@ -71,6 +73,7 @@ export function AccentSlider(props: Props) {
       <HiddenInput
         ref={ref}
         type="checkbox"
+        aria-label={label}
         checked={isHiddenChecked}
         onChange={hiddenOnChange}
       />

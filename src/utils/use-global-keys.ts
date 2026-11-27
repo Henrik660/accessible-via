@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {TestKeyState} from 'src/types/types';
 import {getIndexByEvent} from './key-event';
+import {keepsDefaultWhileTesting} from './a11y-keyboard';
 
 type TestKeys = {[code: number]: TestKeyState};
 export const useGlobalKeys = (enableGlobalKeys: boolean) => {
@@ -9,7 +10,11 @@ export const useGlobalKeys = (enableGlobalKeys: boolean) => {
   const [selectedKeys, setSelectedKeys] = selectedKeysState;
   // If pressed key is our target key then set to true
   function downHandler(evt: KeyboardEvent) {
-    evt.preventDefault();
+    // Tab, and Enter/Space on a link or button, are still recorded as tested
+    // but keep their normal action, so a keyboard user can leave the Test tab.
+    if (!keepsDefaultWhileTesting(evt)) {
+      evt.preventDefault();
+    }
     if (
       !startMatrixTest &&
       !evt.repeat &&
@@ -24,7 +29,9 @@ export const useGlobalKeys = (enableGlobalKeys: boolean) => {
 
   // If released key is our target key then set to false
   const upHandler = (evt: KeyboardEvent) => {
-    evt.preventDefault();
+    if (!keepsDefaultWhileTesting(evt)) {
+      evt.preventDefault();
+    }
     if (
       !startMatrixTest &&
       selectedKeys[getIndexByEvent(evt)] !== TestKeyState.KeyUp

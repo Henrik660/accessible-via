@@ -60,7 +60,9 @@ const tagDevice = (device: HIDDevice): WebVIADevice => {
 };
 
 // Attempt to forget device
-export const tryForgetDevice = (device: ConnectedDevice | AuthorizedDevice) => {
+export const tryForgetDevice = (
+  device: ConnectedDevice | AuthorizedDevice | Pick<WebVIADevice, 'path'>,
+) => {
   const cachedDevice = ExtendedHID._cache[device.path];
   if (cachedDevice) {
     return cachedDevice._device.forget();
@@ -191,6 +193,33 @@ const ExtendedHID = {
     }
 
     readP = promisify((arg: any) => this.read(arg));
+
+    // read() waits forever. A device that accepts a report and never answers
+    // -- a wireless receiver such as the Keychron Link with no keyboard
+    // paired over it does exactly that -- then stalls the whole device scan,
+    // and every other keyboard with it. This gives up after `ms`, and takes
+    // its waiter out of the queue so a late reply cannot be handed to the
+    // next command; fastForwardGlobalBuffer() drops that reply instead.
+    readWithTimeout(ms: number): Promise<Uint8Array> {
+      return new Promise((res, rej) => {
+        this.fastForwardGlobalBuffer(lastWriteTimestamp);
+        if (globalBuffer[this.path].length > 0) {
+          res(globalBuffer[this.path].shift()!.message);
+          return;
+        }
+        const waiter = (data: Uint8Array) => {
+          clearTimeout(timer);
+          res(data);
+        };
+        const timer = setTimeout(() => {
+          eventWaitBuffer[this.path] = eventWaitBuffer[this.path].filter(
+            (queued) => queued !== waiter,
+          );
+          rej(new Error(`No response from the device within ${ms} ms`));
+        }, ms);
+        eventWaitBuffer[this.path].push(waiter);
+      });
+    }
 
     // The idea is discard any messages that have happened before the time a command was issued
     // since time-travel is not possible yet...

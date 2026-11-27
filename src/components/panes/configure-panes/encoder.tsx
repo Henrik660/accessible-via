@@ -19,6 +19,7 @@ import {
 } from 'src/store/devicesSlice';
 import {KeyboardAPI} from 'src/utils/keyboard-api';
 import {ErrorMessage} from 'src/components/styled';
+import {ENCODER_PANE_ID} from 'src/utils/a11y-keyboard';
 
 const Encoder = styled(CenterPane)`
   height: 100%;
@@ -106,7 +107,7 @@ export const Pane: FC = () => {
     cwValue === undefined
   ) {
     return (
-      <SpanOverflowCell>
+      <SpanOverflowCell id={ENCODER_PANE_ID}>
         <ErrorMessage>
           {t(
             'Your current firmware does not support rotary encoders. Install the latest firmware for your device.',
@@ -116,7 +117,7 @@ export const Pane: FC = () => {
     );
   }
   return (
-    <SpanOverflowCell>
+    <SpanOverflowCell id={ENCODER_PANE_ID}>
       <Encoder>
         <Container>
           <ControlRow>
@@ -124,6 +125,7 @@ export const Pane: FC = () => {
             <Detail>
               <PelpiKeycodeInput
                 value={ccwValue}
+                label={t('Rotate Counterclockwise')}
                 meta={{}}
                 setValue={(val: number) => setEncoderValue('ccw', val)}
               />
@@ -134,6 +136,7 @@ export const Pane: FC = () => {
             <Detail>
               <PelpiKeycodeInput
                 value={cwValue}
+                label={t('Rotate Clockwise')}
                 meta={{}}
                 setValue={(val: number) => setEncoderValue('cw', val)}
               />
@@ -145,6 +148,7 @@ export const Pane: FC = () => {
               <Detail>
                 <PelpiKeycodeInput
                   value={val}
+                  label={t('Press Encoder')}
                   meta={{}}
                   setValue={(val: number) => setEncoderValue('click', val)}
                 />

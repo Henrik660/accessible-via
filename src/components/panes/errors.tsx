@@ -205,17 +205,19 @@ export const ErrorLink = () => {
   if (appErrors.length) {
     return (
       <Link to="/errors">
-        <CategoryIconContainer $selected={isSelectedRoute}>
-          <FontAwesomeIcon
-            size={'xl'}
-            icon={ErrorsPaneConfig.icon}
-            color={isSelectedRoute ? 'inherit' : 'gold'}
-          />
-          <CategoryMenuTooltip>
-            {appErrors.length} error
-            {appErrors.length > 1 ? 's' : ''}
-          </CategoryMenuTooltip>
-        </CategoryIconContainer>
+        <a aria-current={isSelectedRoute ? 'page' : undefined}>
+          <CategoryIconContainer $selected={isSelectedRoute}>
+            <FontAwesomeIcon
+              size={'xl'}
+              icon={ErrorsPaneConfig.icon}
+              color={isSelectedRoute ? 'inherit' : 'gold'}
+            />
+            <CategoryMenuTooltip>
+              {appErrors.length} error
+              {appErrors.length > 1 ? 's' : ''}
+            </CategoryMenuTooltip>
+          </CategoryIconContainer>
+        </a>
       </Link>
     );
   }

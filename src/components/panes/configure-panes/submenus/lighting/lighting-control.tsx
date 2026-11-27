@@ -42,6 +42,7 @@ export const LightingControl = (props: AdvancedControlProps) => {
 
   const labelContent =
     typeof label === 'string' ? t(label) : label({...props, t});
+  const ariaLabel = typeof labelContent === 'string' ? labelContent : undefined;
   switch (meta.type) {
     case 'slider':
       return (
@@ -49,6 +50,7 @@ export const LightingControl = (props: AdvancedControlProps) => {
           <Label>{labelContent}</Label>
           <Detail>
             <AccentSlider
+              label={ariaLabel}
               isChecked={!!valArr[0]}
               onChange={(val: boolean) =>
                 dispatch(updateBacklightValue(command, +val))
@@ -64,6 +66,7 @@ export const LightingControl = (props: AdvancedControlProps) => {
           <Label>{labelContent}</Label>
           <Detail>
             <AccentRange
+              aria-label={ariaLabel}
               max={meta.max}
               min={meta.min}
               defaultValue={valArr[0]}
@@ -98,6 +101,7 @@ export const LightingControl = (props: AdvancedControlProps) => {
           <Label>{labelContent}</Label>
           <Detail>
             <AccentSelect
+              aria-label={ariaLabel}
               /*width={250}*/
               onChange={(option: any) => {
                 if (option) {
@@ -119,6 +123,7 @@ export const LightingControl = (props: AdvancedControlProps) => {
           <Label>{labelContent}</Label>
           <Detail>
             <AccentSlider
+              label={ariaLabel}
               isChecked={valArr[0] !== 255}
               onChange={(val) => {
                 const args = val ? [254, 254] : [255, 255];

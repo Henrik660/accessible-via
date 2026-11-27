@@ -214,10 +214,13 @@ export const Home: React.FC<HomeProps> = (props) => {
     </ErrorHome>
   ) : (
     <>
-      {invalidProtocolDevice && (
+      {/* Only worth interrupting for when nothing else connected: a silent
+          wireless receiver next to a working keyboard is not a problem. */}
+      {invalidProtocolDevice && !Object.keys(connectedDevices).length && (
         <MessageDialog
           isOpen={true}
           confirmLabel="OK"
+          title="Not a VIA keyboard"
           onConfirm={() => {
             dispatch(dismissInvalidProtocolDevice(invalidProtocolDevice));
           }}
@@ -236,6 +239,7 @@ export const Home: React.FC<HomeProps> = (props) => {
         <MessageDialog
           isOpen={true}
           confirmLabel="OK"
+          title="Keyboard definition needed"
           onConfirm={() => {
             dispatch(
               dismissUnresolvedDefinitionDevice(unresolvedDefinitionDevice),
@@ -252,6 +256,10 @@ export const Home: React.FC<HomeProps> = (props) => {
               vid: formatNumberAsHex(unresolvedDefinitionDevice.vendorId, 4),
               pid: formatNumberAsHex(unresolvedDefinitionDevice.productId, 4),
             },
+          )}
+          {'\n\n'}
+          {t(
+            'Easier: press OK, then use the Load definition file button on the Configure page. The keyboard connects as soon as the file is loaded.',
           )}
         </MessageDialog>
       )}

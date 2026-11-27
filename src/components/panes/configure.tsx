@@ -1,4 +1,7 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
+import {ConnectionHelp} from '../a11y/connection-help';
+import {announce} from '../a11y/announcer';
+import {focusKeyboardGrid} from 'src/utils/a11y-keyboard';
 import {faPlus} from '@fortawesome/free-solid-svg-icons';
 import styled from 'styled-components';
 import ChippyLoader from '../chippy-loader';
@@ -209,9 +212,20 @@ const Loader: React.FC<{
       ) : (
         <LoadingText isSearching={!selectedDefinition} />
       )}
+      <ConnectionHelp />
     </LoaderPane>
   );
 };
+
+// In 3D mode the Authorize button lives inside the 3D scene, so the help
+// panel gets a place of its own along the bottom.
+const ConnectionHelpPane = styled.div`
+  position: absolute;
+  bottom: 40px;
+  left: 20px;
+  right: 20px;
+  z-index: 4;
+`;
 
 const LoaderPane = styled(CenterPane)`
   display: flex;
@@ -233,13 +247,36 @@ export const ConfigurePane = () => {
 
   const showLoader = !selectedDefinition || loadProgress !== 1;
 
+  // When the keyboard finishes loading, the loader -- and the Authorize button
+  // focus was probably on -- disappears, dropping focus to the page. Say that
+  // it is ready, and if focus was lost, put it on the keyboard grid.
+  const wasLoading = useRef(showLoader);
+  useEffect(() => {
+    if (wasLoading.current && !showLoader && selectedDefinition) {
+      announce(
+        `${selectedDefinition.name} is connected and ready. The keymap is open.`,
+      );
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body) {
+          focusKeyboardGrid();
+        }
+      }, 300);
+    }
+    wasLoading.current = showLoader;
+  }, [showLoader]);
+
   return showLoader ? (
     renderMode === '2D' ? (
       <Loader
         selectedDefinition={selectedDefinition || null}
         loadProgress={loadProgress}
       />
-    ) : null
+    ) : (
+      <ConnectionHelpPane>
+        <ConnectionHelp />
+      </ConnectionHelpPane>
+    )
   ) : (
     <ConfigureBasePane>
       <ConfigureGrid />
@@ -291,15 +328,47 @@ const ConfigureGrid = () => {
 
       <Grid style={{pointerEvents: 'none'}}>
         <MenuCell style={{pointerEvents: 'all'}}>
-          <MenuContainer>
+          <MenuContainer
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label={t('Configure sections')}
+          >
             {(KeyboardRows || []).map(
               ({Icon, Title}: {Icon: any; Title: string}, idx: number) => (
                 <Row
                   key={idx}
+                  role="tab"
+                  id={`via-configure-tab-${idx}`}
+                  aria-selected={selectedRow === idx}
+                  aria-label={t(Title)}
+                  tabIndex={selectedRow === idx ? 0 : -1}
                   onClick={(_) => setRow(idx)}
+                  onKeyDown={(evt: React.KeyboardEvent) => {
+                    const count = KeyboardRows.length;
+                    const next =
+                      evt.key === 'ArrowDown' || evt.key === 'ArrowRight'
+                        ? (idx + 1) % count
+                        : evt.key === 'ArrowUp' || evt.key === 'ArrowLeft'
+                        ? (idx - 1 + count) % count
+                        : evt.key === 'Home'
+                        ? 0
+                        : evt.key === 'End'
+                        ? count - 1
+                        : null;
+                    if (next !== null) {
+                      evt.preventDefault();
+                      setRow(next);
+                      document
+                        .getElementById(`via-configure-tab-${next}`)
+                        ?.focus();
+                    } else if (evt.key === 'Enter' || evt.key === ' ') {
+                      evt.preventDefault();
+                      setRow(idx);
+                    }
+                  }}
                   $selected={selectedRow === idx}
                 >
-                  <IconContainer>
+                  <IconContainer aria-hidden="true">
                     <Icon />
                     <MenuTooltip>{t(Title)}</MenuTooltip>
                   </IconContainer>
