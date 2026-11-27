@@ -1,3 +1,30 @@
+# Accessible VIA
+
+**This is an unofficial fork of [VIA](https://github.com/the-via/app) that works
+with screen readers** such as NVDA and JAWS. It is not made or endorsed by the
+VIA team.
+
+What it adds:
+
+- The keyboard is a grid you can arrow through, one row per row of keys, each
+  key named after what it does. Moving to a key selects it.
+- Choosing a keycode, typing any QMK keycode, and every change you make is
+  announced ("Row 4 key 12 on the Windows layout set to Caps Lock").
+- Layers are named after what they do ("Windows layout", "Mac Fn layer"), and
+  layer keys say in plain words what holding or tapping them does. Keychron
+  keyboards also say which Mac/Windows mode they are in.
+- A "Connecting a keyboard" section says what happened after Authorize device,
+  and loads a keyboard's VIA definition file when VIA doesn't know the keyboard.
+- Fixes for VIA bugs that left keyboards unconnected: a device that never
+  answers (such as a wireless receiver) no longer stalls the device scan.
+
+Details and keyboard commands: [ACCESSIBILITY.md](ACCESSIBILITY.md). To try it
+without building anything, see [packaging/windows](packaging/windows).
+
+The rest of this README is VIA's own.
+
+---
+
 # [VIA Web Application](https://usevia.app) - Your keyboards best friend
 
 ![android-chrome-192x192](https://user-images.githubusercontent.com/1714072/222621960-ddfb8ee6-a486-4c66-8852-b204ba7c807b.png)
