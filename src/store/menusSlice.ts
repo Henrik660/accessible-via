@@ -96,9 +96,15 @@ export const {
 
 export default menusSlice.reducer;
 
+// Bumped by every change made in the app, so that a poll which was already
+// asking the keyboard when one happened throws its answer away rather than
+// putting the old value back.
+let localChanges = 0;
+
 export const updateCustomMenuValue =
   (command: string, ...rest: number[]): AppThunk =>
   async (dispatch, getState) => {
+    localChanges++;
     const state = getState();
     const connectedDevice = getSelectedConnectedDevice(state);
     if (!connectedDevice) {
@@ -129,6 +135,7 @@ export const updateCustomMenuValue =
 export const updateCustomMenuRangeValue =
   (command: string, requestedValue: number): AppThunk =>
   async (dispatch, getState) => {
+    localChanges++;
     const state = getState();
     const connectedDevice = getSelectedConnectedDevice(state);
     const api = getSelectedKeyboardAPI(state) as KeyboardAPI | undefined;
@@ -248,6 +255,71 @@ export const syncCustomMenuValues =
         },
       }),
     );
+  };
+
+export type CustomMenuChanges = Record<
+  string,
+  {from: number[] | undefined; to: number[]}
+>;
+
+// Reads these values back from the keyboard and stores any that changed
+// there, e.g. because a lighting key on the keyboard was pressed. Returns
+// what changed, or null when the answer was dropped or nothing changed.
+export const pollCustomMenuValues =
+  (ids: string[]): AppThunk<Promise<CustomMenuChanges | null>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const api = getSelectedKeyboardAPI(state) as KeyboardAPI | undefined;
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const commands = getCustomCommands(state) as Record<string, number[]>;
+    if (!api || !connectedDevice || !commands) {
+      return null;
+    }
+    // Leave the keyboard alone while the app is busy with it, e.g. while a
+    // slider is being dragged.
+    if (!api.isCommandQueueIdle()) {
+      return null;
+    }
+    const before = localChanges;
+    const values = await readCustomMenuValues(api, commands, ids);
+    const nowState = getState();
+    if (
+      before !== localChanges ||
+      getSelectedConnectedDevice(nowState)?.path !== connectedDevice.path
+    ) {
+      return null;
+    }
+    const current = (getSelectedCustomMenuData(nowState) || {}) as Record<
+      string,
+      number[]
+    >;
+    const changes: CustomMenuChanges = {};
+    Object.entries(values).forEach(([id, value]) => {
+      const to = value as number[];
+      const from = current[id];
+      // A value the app set itself is stored as just its own bytes ([1]),
+      // one read from the keyboard as the whole rest of the report
+      // ([1, 0, 0, ...]): only the bytes both have are compared.
+      const length = Math.min(from?.length ?? 0, to.length);
+      if (!from || from.slice(0, length).some((v, i) => v !== to[i])) {
+        changes[id] = {from, to};
+      }
+    });
+    if (!Object.keys(changes).length) {
+      return null;
+    }
+    dispatch(
+      updateSelectedCustomMenuData({
+        devicePath: connectedDevice.path,
+        menuData: {
+          ...current,
+          ...Object.fromEntries(
+            Object.entries(changes).map(([id, {to}]) => [id, to]),
+          ),
+        },
+      }),
+    );
+    return changes;
   };
 
 const enqueueCustomMenuSync = (devicePath: string, ids?: string[]) => {

@@ -11,6 +11,11 @@ import {
   getMacroCount,
   saveMacros,
 } from '../../../store/macrosSlice';
+import {
+  submenuTabListProps,
+  submenuTabPanelProps,
+  submenuTabProps,
+} from 'src/components/a11y/submenu-tabs';
 
 const MacroPane = styled(CenterPane)`
   height: 100%;
@@ -59,8 +64,15 @@ export const Pane: FC = () => {
         .map((_, idx) => idx)
         .map((idx) => (
           <SubmenuRow
+            {...submenuTabProps(
+              'via-macros',
+              idx,
+              macroCount,
+              selectedMacro,
+              setSelectedMacro,
+            )}
+            aria-label={`Macro ${idx}`}
             $selected={selectedMacro === idx}
-            onClick={() => setSelectedMacro(idx)}
             key={idx}
             style={{borderWidth: 0, textAlign: 'center'}}
           >
@@ -76,10 +88,12 @@ export const Pane: FC = () => {
   return (
     <>
       <SubmenuOverflowCell>
-        <MenuContainer>{macroMenus}</MenuContainer>
+        <MenuContainer {...submenuTabListProps('Macros')}>
+          {macroMenus}
+        </MenuContainer>
       </SubmenuOverflowCell>
       <OverflowCell>
-        <MacroPane>
+        <MacroPane {...submenuTabPanelProps('via-macros', selectedMacro)}>
           <Container>
             <MacroDetailPane
               macroExpressions={macroExpressions}

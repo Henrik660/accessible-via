@@ -154,7 +154,11 @@ export const GeneralPane: FC = () => {
               <ControlRow key={val}>
                 <Label>{t('Color')} {val}</Label>
                 <Detail>
-                  <ColorPicker color={color} setColor={setColor} />
+                  <ColorPicker
+                    label={`${t('Color')} ${val}`}
+                    color={color}
+                    setColor={setColor}
+                  />
                 </Detail>
               </ControlRow>
             );

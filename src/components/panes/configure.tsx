@@ -342,7 +342,14 @@ const ConfigureGrid = () => {
                   aria-selected={selectedRow === idx}
                   aria-label={t(Title)}
                   tabIndex={selectedRow === idx ? 0 : -1}
-                  onClick={(_) => setRow(idx)}
+                  // A screen reader in browse mode activates a tab with a
+                  // click and leaves focus where it was. If that was inside
+                  // the pane being replaced, focus fell to the top of the
+                  // page, so the next Tab started from the very first link.
+                  onClick={(evt: React.MouseEvent<HTMLElement>) => {
+                    setRow(idx);
+                    evt.currentTarget.focus();
+                  }}
                   onKeyDown={(evt: React.KeyboardEvent) => {
                     const count = KeyboardRows.length;
                     const next =

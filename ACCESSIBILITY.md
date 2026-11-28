@@ -128,6 +128,82 @@ Escape cancels.
 
 Layers are a group of toggle buttons ("Layer 0 pressed"), and the sections
 (Keymap, Layouts, Lighting, Macros, Save + Load) are tabs on the left.
+Activating a section tab, even from browse mode, leaves focus on that tab, so
+the next Tab goes into the section.
+
+Above the section tabs are two menu buttons: **Host keyboard layout** (the
+layout your computer uses, which sets how keys are named) and **Keyboard**
+(which connected keyboard you are configuring, and Authorize New). Enter or
+Down arrow opens one, with focus on the current choice. Up and Down move,
+Enter chooses, and Escape closes it.
+
+## Lighting
+
+Every lighting control is reached with Tab, and every change goes to the
+keyboard the moment you make it, the way Vial does it. On a Keychron V6 Max the
+order after the **Lighting** tab is: the **Backlight** tab, **Lighting** (on or
+off), **Brightness**, **Effect**, **Effect Speed** (only for effects that
+move), and **Color** (only for effects that use one). In browse mode, H jumps
+to the "Lighting: Backlight" heading just before them, and again to the
+**Lighting keys** list after them.
+
+* **Lighting** is a toggle button: NVDA says "pressed" while the lights are
+  on. Space turns them off or back on, with the effect they had. It is the
+  same as choosing "None" in **Effect**, which is how QMK switches the lights
+  off.
+* **Keys on the keyboard.** Each lighting control's description names the
+  keys that change it, for the layout the keyboard is set to: Brightness says
+  "Brightness up: Fn + W ... Brightness down: Fn + S ...". NVDA reads it after
+  the control when you Tab to it. The **Lighting keys** list after the controls
+  has all of them, for every layout, worked out from the keymap: "Lighting on
+  or off: Fn + knob press; Fn + Tab". A key that only does it on the Mac or
+  Windows layout says so. Knobs are included ("Fn + turn knob right").
+* **The pane follows the keyboard.** While the Lighting tab is open the app
+  asks the keyboard for its lighting settings every second. Press Fn + Tab on
+  the keyboard and the toggle button changes to not pressed, and the app says
+  "Lighting off". Brightness, effect and colour changes made with the keys
+  are read out the same way ("Brightness 104", "Color: Blue, hue 240
+  degrees..."). The control you are on is not read twice: NVDA already says
+  its new value.
+* **Other keyboards.** Everything here comes from the keyboard's own
+  definition and keymap, so it changes with the keyboard:
+
+  | Keyboard's lighting | What you get |
+  |---|---|
+  | None | No Lighting tab, no Lighting keycode category, nothing read in the background. |
+  | RGB matrix (like the V6 Max) | As described above. |
+  | RGB underglow | The toggle is called **Underglow**, and so is the list: "Underglow on or off". |
+  | Single-colour backlight | No on/off toggle: VIA can't switch a plain backlight off, and its "Backlight Effect" list only turns breathing on or off. Only the backlight keys (BL_) are listed. |
+  | Backlight and underglow | Toggle only on the **Underglow** tab. The list tells them apart: "Underglow brightness up", "Backlight brightness up". |
+  | The maker's own lighting menu and keys (Wilba, RAMA) | No toggle, since the app can't know what their values mean. Their own lighting keys are listed by name ("Brightness up"), and the menu still follows the keyboard. |
+  | Older firmware (VIA's v2 page) | The list, for that board's lighting type. No toggle and no live updates there. |
+
+  Loading a definition file for a different keyboard than the one plugged in
+  doesn't apply it: the connection help says which keyboard the file is for.
+* **Effect** and the other lists are ordinary combo boxes. Up and Down
+  arrows switch the effect straight away, so you can feel or see each one as
+  you go. There is no Enter to confirm. Alt+Down opens the whole list.
+* **On/off switches** are checkboxes. Space turns them on or off on the
+  keyboard at once.
+* **Color** is a button that says the current colour ("Color: Green, hue 120
+  degrees, saturation 100 percent"). Enter or Space opens the colour picker,
+  with focus on its **Preset** list:
+
+  | In the colour picker | |
+  |---|---|
+  | Preset | QMK's named colours: Red, Coral, Orange, Gold, Yellow, Chartreuse, Green, Spring green, Turquoise, Cyan, Azure, Blue, Purple, Magenta, Pink, White. Reads "Custom" when the colour isn't one of them. |
+  | Hue | Slider round the colour wheel. Each step says the colour name and its angle ("Cyan, 186 degrees"). Page Up/Down take bigger steps. |
+  | Saturation | Slider from white (0 percent) to full colour (100 percent). |
+  | Hex code | Before the Preset list (Shift+Tab). Type a code such as `ff8800` and press Enter. |
+  | Done, or Escape | Closes the picker and returns to the Color button. Tabbing out of the picker also closes it. |
+
+  How bright the colour is comes from the **Brightness** slider, not the
+  picker, since VIA keyboards store colour as hue and saturation only.
+* Sub-sections, such as General, Layout and Advanced in VIA's standard
+  lighting menu, are tabs. So are the macros, M0, M1 and so on, in **Macros**.
+
+Each change is also saved on the keyboard, as VIA always did, so it survives
+unplugging. Arrowing through a long list of effects saves after each step.
 
 ## Use a second keyboard to navigate
 
@@ -188,14 +264,57 @@ macro recorder also capture key presses, from every keyboard.
   the page every time it is toggled.
 * In the Test tab, Tab and Enter/Space on links and buttons keep working, so
   you can leave it. They used to be swallowed.
+* **Lists are native `<select>` elements** (`accent-select.tsx`). VIA used
+  react-select, whose list only applied a choice on Enter. Arrowing through
+  the Lighting effects read each name while the keyboard stayed on the old
+  one. A native select applies each arrow press, like Vial's combo box. The
+  component keeps react-select's props, so no caller changed.
+* **The colour picker works from the keyboard** (`color-picker.tsx`,
+  `utils/color-names.ts`). The swatch is a button named after its colour, and
+  the picker is a dialog with a preset list, hue and saturation sliders, the
+  hex field and a Done button.
+* **The two menus above the section tabs were 80 hidden tab stops**
+  (`badge.tsx`, `host-keyboard-layout-badge.tsx`, `a11y/use-dropdown-menu.ts`).
+  Each was a `<label>` that faded a list in and out, and the closed list was
+  only transparent. All 62 host layouts ("Belgian", "Bépo"…) and the keyboard
+  list stayed in the tab order and in browse mode, between the layer buttons
+  and the section tabs, on every pane. They are now menu buttons, and a
+  closed list is hidden.
+* **Switching sections no longer drops focus.** A screen reader in browse
+  mode clicks a tab without moving focus there. If focus was in the pane being
+  replaced, such as a key in the keyboard grid, it fell to the top of the page,
+  and the next Tab went through every link and hidden menu item first. Section,
+  submenu and keycode category tabs now take focus when clicked.
+* **Visible labels are tied to their controls** (`<label for>`) in custom
+  menus and standard lighting. This also names standard lighting's LED
+  Sleep Timeout slider, which had no name.
+* **Submenu lists are tabs** (`a11y/submenu-tabs.ts`): custom menus such as
+  Keychron's Backlight, standard lighting's General/Layout/Advanced, and the
+  macro list. They were `<div>`s with click handlers, which Tab skipped.
+* **Lighting on/off, lighting keys, and live state** (`a11y/lighting-keys.tsx`,
+  `utils/lighting-keys.ts`). A lighting menu whose Effect list has a "None" or
+  "All Off" entry gets a toggle button (`aria-pressed`) that sets effect 0
+  and restores the last effect seen. The lighting keys are found in every
+  base and Fn layer of the keymap (RGB_*, RM_*, BL_* keycodes) plus the
+  encoder settings, and named by the physical key: what it types on the base
+  layers, "knob press" for a knob, or its row and position. While the pane is
+  open, `pollCustomMenuValues` (`menusSlice.ts`) reads the lighting values
+  once a second, skipping a tick while the app is still sending, and drops an
+  answer if the app changed something meanwhile, so a slider being dragged
+  never jumps back. Changes are announced through the live region.
+* The on/off switch takes its new state from the checkbox, rather than
+  inverting the value VIA last read. That way a stored value that matches
+  neither "on" nor "off" can't leave it stuck.
 * The 2D keyboard drawing is hidden from screen readers, since it has no text.
   The 3D one is left alone, because it contains the Authorize device button.
   Keyboard focus is visible again; the app had turned focus outlines off.
 
 ## Not done yet
 
-* **Lighting**: the colour picker is still mouse-only. The other lighting
-  controls are standard sliders and dropdowns.
+* **Per-key RGB painting** (the `color-palette` control some keyboards have)
+  still means clicking keys on the drawing.
+* Lists in the **Key Tester** pane can't be changed with the arrow keys there,
+  because the tester captures key presses.
 * **Macros**: the macro editor has not been reviewed. Its text "script mode" is
   probably the easiest way in.
 * **Key Tester**: it does not announce which keys have been tested.

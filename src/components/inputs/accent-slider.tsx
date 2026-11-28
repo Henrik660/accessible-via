@@ -47,6 +47,7 @@ type Props = {
   // What the switch turns on, for screen readers: the visible text next to it
   // is a separate element and is not tied to the checkbox.
   label?: string;
+  id?: string;
 };
 
 export function AccentSlider(props: Props) {
@@ -62,8 +63,12 @@ export function AccentSlider(props: Props) {
 
   // This used to blur() the checkbox after each change, which threw keyboard
   // focus back to the top of the page every time Space was pressed on it.
-  const hiddenOnChange = () => {
-    const newIsChecked = !isChecked;
+  // The new state comes from the checkbox, not from inverting the isChecked
+  // prop: if the keyboard's stored value doesn't match the "on" option, the
+  // prop stays false, and inverting it sent "on" every time, so the switch
+  // could never be turned off.
+  const hiddenOnChange = (evt: React.ChangeEvent<HTMLInputElement>) => {
+    const newIsChecked = evt.target.checked;
     setIsHiddenChecked(newIsChecked);
     onChange(newIsChecked);
   };
@@ -73,6 +78,7 @@ export function AccentSlider(props: Props) {
       <HiddenInput
         ref={ref}
         type="checkbox"
+        id={props.id}
         aria-label={label}
         checked={isHiddenChecked}
         onChange={hiddenOnChange}

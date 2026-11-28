@@ -11,6 +11,7 @@ export const PelpiKeycodeInput: React.FC<
     // What the keycode is for ("Rotate Clockwise"), so the button is not
     // announced as a bare keycode.
     label?: string;
+    id?: string;
   }
 > = (props) => {
   const [showModal, setShowModal] = React.useState(false);
@@ -20,6 +21,7 @@ export const PelpiKeycodeInput: React.FC<
   return (
     <>
       <AccentButton
+        id={props.id}
         onClick={() => setShowModal(true)}
         aria-label={props.label ? `${props.label}: ${current}` : undefined}
         aria-haspopup="dialog"

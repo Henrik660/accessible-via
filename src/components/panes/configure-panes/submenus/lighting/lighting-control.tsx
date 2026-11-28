@@ -43,13 +43,17 @@ export const LightingControl = (props: AdvancedControlProps) => {
   const labelContent =
     typeof label === 'string' ? t(label) : label({...props, t});
   const ariaLabel = typeof labelContent === 'string' ? labelContent : undefined;
+  // Ties the visible label to the control, which also names the controls
+  // whose label is built from a component ("LED Sleep Timeout: Never").
+  const controlId = `via-lighting-${command}`;
   switch (meta.type) {
     case 'slider':
       return (
         <ControlRow>
-          <Label>{labelContent}</Label>
+          <Label htmlFor={controlId}>{labelContent}</Label>
           <Detail>
             <AccentSlider
+              id={controlId}
               label={ariaLabel}
               isChecked={!!valArr[0]}
               onChange={(val: boolean) =>
@@ -63,9 +67,10 @@ export const LightingControl = (props: AdvancedControlProps) => {
     case 'range':
       return (
         <ControlRow>
-          <Label>{labelContent}</Label>
+          <Label htmlFor={controlId}>{labelContent}</Label>
           <Detail>
             <AccentRange
+              id={controlId}
               aria-label={ariaLabel}
               max={meta.max}
               min={meta.min}
@@ -78,9 +83,11 @@ export const LightingControl = (props: AdvancedControlProps) => {
     case 'color':
       return (
         <ControlRow>
-          <Label>{labelContent}</Label>
+          <Label htmlFor={controlId}>{labelContent}</Label>
           <Detail>
             <ArrayColorPicker
+              id={controlId}
+              label={ariaLabel}
               color={valArr as [number, number]}
               setColor={(hue, sat) =>
                 dispatch(updateBacklightValue(command, hue, sat))
@@ -98,9 +105,10 @@ export const LightingControl = (props: AdvancedControlProps) => {
       );
       return (
         <ControlRow>
-          <Label>{labelContent}</Label>
+          <Label htmlFor={controlId}>{labelContent}</Label>
           <Detail>
             <AccentSelect
+              id={controlId}
               aria-label={ariaLabel}
               /*width={250}*/
               onChange={(option: any) => {
@@ -120,9 +128,10 @@ export const LightingControl = (props: AdvancedControlProps) => {
     case 'row_col':
       return (
         <ControlRow>
-          <Label>{labelContent}</Label>
+          <Label htmlFor={controlId}>{labelContent}</Label>
           <Detail>
             <AccentSlider
+              id={controlId}
               label={ariaLabel}
               isChecked={valArr[0] !== 255}
               onChange={(val) => {

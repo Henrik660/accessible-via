@@ -150,6 +150,10 @@ export const AccentRange: React.FC<
       {numericMode === 2 && (
         <StyledNumberInput
           {...props}
+          id={props.id ? `${props.id}-number` : undefined}
+          aria-label={
+            props['aria-label'] ? `${props['aria-label']} value` : undefined
+          }
           type="number"
           value={draftValue}
           onFocus={() => {

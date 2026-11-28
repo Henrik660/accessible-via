@@ -8,6 +8,10 @@ import {
   updateHostKeyboardLayout,
 } from 'src/store/settingsSlice';
 import {keymapExtras} from 'src/utils/keymap-extras';
+import {
+  dropdownListStyle,
+  useDropdownMenu,
+} from 'src/components/a11y/use-dropdown-menu';
 
 const Container = styled.div`
   position: relative;
@@ -17,8 +21,12 @@ const Container = styled.div`
   flex: 0 0 auto;
 `;
 
-const LayoutTitle = styled.label`
+const LayoutTitle = styled.button`
   pointer-events: all;
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  margin: 0;
   display: inline-block;
   background: var(--color_accent);
   border-bottom-left-radius: 6px;
@@ -49,7 +57,7 @@ const LayoutList = styled.ul<{$show: boolean}>`
   right: 0;
   position: absolute;
   pointer-events: ${(props) => (props.$show ? 'all' : 'none')};
-  transition: all 0.2s ease-out;
+  ${(props) => dropdownListStyle(props.$show)}
   z-index: 11;
   opacity: ${(props) => (props.$show ? 1 : 0)};
   overflow-y: auto;
@@ -112,14 +120,21 @@ export const HostKeyboardLayoutBadge = () => {
 
   const currentLabel =
     keymapExtras[hostKeyboardLayout]?.label ?? hostKeyboardLayout;
+  const menu = useDropdownMenu(
+    'via-host-layout',
+    `Host keyboard layout: ${currentLabel}`,
+    showList,
+    setShowList,
+  );
 
   return (
     <Container>
-      <LayoutTitle onClick={() => setShowList(!showList)}>
+      <LayoutTitle {...menu.buttonProps}>
         {currentLabel}
 
         <FontAwesomeIcon
           icon={faAngleDown}
+          aria-hidden="true"
           style={{
             transform: showList ? 'rotate(180deg)' : '',
             transition: 'transform 0.2s ease-out',
@@ -130,18 +145,21 @@ export const HostKeyboardLayoutBadge = () => {
 
       {showList && <ClickCover onClick={() => setShowList(false)} />}
 
-      <LayoutList $show={showList}>
+      <LayoutList $show={showList} {...menu.listProps}>
         {layoutOptions.map(({key, label}) => (
-          <LayoutButton
-            key={key}
-            $selected={key === hostKeyboardLayout}
-            onClick={() => {
-              dispatch(updateHostKeyboardLayout(key));
-              setShowList(false);
-            }}
-          >
-            {label}
-          </LayoutButton>
+          <li key={key} style={{listStyle: 'none'}}>
+            <LayoutButton
+              type="button"
+              $selected={key === hostKeyboardLayout}
+              aria-current={key === hostKeyboardLayout ? 'true' : undefined}
+              onClick={() => {
+                dispatch(updateHostKeyboardLayout(key));
+                menu.close();
+              }}
+            >
+              {label}
+            </LayoutButton>
+          </li>
         ))}
       </LayoutList>
     </Container>

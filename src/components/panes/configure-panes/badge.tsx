@@ -18,6 +18,10 @@ import {selectConnectedDeviceByPath} from 'src/store/devicesThunks';
 import {isElectron} from 'src/utils/running-context';
 import {useTranslation} from 'react-i18next';
 import {
+  dropdownListStyle,
+  useDropdownMenu,
+} from 'src/components/a11y/use-dropdown-menu';
+import {
   getConnectedDefinitionNames,
   getSelectedDefinitionName,
 } from 'src/store/definitionNameSlice';
@@ -30,8 +34,12 @@ const Container = styled.div`
   flex: 0 0 auto;
 `;
 
-const KeyboardTitle = styled.label`
+const KeyboardTitle = styled.button`
   pointer-events: all;
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  margin: 0;
   display: inline-block;
   background: var(--color_accent);
   border-bottom-left-radius: 6px;
@@ -62,7 +70,7 @@ const KeyboardList = styled.ul<{$show: boolean}>`
   right: 0;
   position: absolute;
   pointer-events: ${(props) => (props.$show ? 'all' : 'none')};
-  transition: all 0.2s ease-out;
+  ${(props) => dropdownListStyle(props.$show)}
   z-index: 11;
   opacity: ${(props) => (props.$show ? 1 : 0)};
   overflow: hidden;
@@ -120,6 +128,9 @@ type ConnectedKeyboardDefinition = [
 ];
 
 const KeyboardSelectors: React.FC<{
+  listProps: React.HTMLAttributes<HTMLUListElement> & {
+    ref: React.Ref<HTMLUListElement>;
+  };
   show: boolean;
   keyboards: ConnectedKeyboardDefinition[];
   selectedPath: string;
@@ -140,24 +151,33 @@ const KeyboardSelectors: React.FC<{
     <>
       {props.show && <ClickCover onClick={props.onClickOut} />}
 
-      <KeyboardList $show={props.show}>
+      <KeyboardList $show={props.show} {...props.listProps}>
         {props.keyboards.map(([path, , name]) => {
           return (
-            <KeyboardButton
-              $selected={path === props.selectedPath}
-              key={path}
-              onClick={() => props.selectKeyboard(path as string)}
-            >
-              {name}
-            </KeyboardButton>
+            <li key={path} style={{listStyle: 'none'}}>
+              <KeyboardButton
+                type="button"
+                $selected={path === props.selectedPath}
+                aria-current={path === props.selectedPath ? 'true' : undefined}
+                onClick={() => props.selectKeyboard(path as string)}
+              >
+                {name}
+              </KeyboardButton>
+            </li>
           );
         })}
 
         {!isElectron && (
-          <KeyboardButton onClick={requestAndChangeDevice}>
-            {t('Authorize New')}
-            <FontAwesomeIcon icon={faPlus} style={{marginLeft: '10px'}} />
-          </KeyboardButton>
+          <li style={{listStyle: 'none'}}>
+            <KeyboardButton type="button" onClick={requestAndChangeDevice}>
+              {t('Authorize New')}
+              <FontAwesomeIcon
+                icon={faPlus}
+                aria-hidden="true"
+                style={{marginLeft: '10px'}}
+              />
+            </KeyboardButton>
+          </li>
         )}
       </KeyboardList>
     </>
@@ -175,6 +195,12 @@ export const Badge = () => {
   const connectedDevices = useAppSelector(getConnectedDevices);
   const selectedPath = useAppSelector(getSelectedDevicePath);
   const [showList, setShowList] = useState(false);
+  const menu = useDropdownMenu(
+    'via-keyboard-select',
+    `Keyboard: ${selectedDefinitionName}`,
+    showList,
+    setShowList,
+  );
 
   const connectedKeyboardDefinitions: ConnectedKeyboardDefinition[] = useMemo(
     () =>
@@ -201,11 +227,12 @@ export const Badge = () => {
 
   return (
     <Container>
-      <KeyboardTitle onClick={() => setShowList(!showList)}>
+      <KeyboardTitle {...menu.buttonProps}>
         {selectedDefinitionName}
 
         <FontAwesomeIcon
           icon={faAngleDown}
+          aria-hidden="true"
           style={{
             transform: showList ? 'rotate(180deg)' : '',
             transition: 'transform 0.2s ease-out',
@@ -215,13 +242,14 @@ export const Badge = () => {
       </KeyboardTitle>
 
       <KeyboardSelectors
+        listProps={menu.listProps}
         show={showList}
         selectedPath={selectedPath}
         keyboards={connectedKeyboardDefinitions}
         onClickOut={() => setShowList(false)}
         selectKeyboard={(path) => {
           dispatch(selectConnectedDeviceByPath(path));
-          setShowList(false);
+          menu.close();
         }}
       />
     </Container>

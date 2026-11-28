@@ -381,7 +381,12 @@ export const KeycodePane: FC = () => {
             aria-controls="via-keycode-panel"
             tabIndex={id === selectedCategory ? 0 : -1}
             $selected={id === selectedCategory}
-            onClick={() => setSelectedCategory(id)}
+            onClick={(evt: React.MouseEvent<HTMLElement>) => {
+              setSelectedCategory(id);
+              // Browse-mode activation doesn't move focus; keep it here
+              // rather than losing it with the old category's list.
+              evt.currentTarget.focus();
+            }}
             onKeyDown={(evt: React.KeyboardEvent) =>
               onCategoryKeyDown(evt, index)
             }

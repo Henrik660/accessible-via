@@ -1,5 +1,15 @@
-import React, {Component, KeyboardEventHandler} from 'react';
+import React, {Component} from 'react';
 import styled from 'styled-components';
+import {AccentSelect} from './accent-select';
+import {announce} from '../a11y/announcer';
+import {
+  COLOR_PRESETS,
+  describeColor,
+  findPreset,
+  hueDegrees,
+  hueName,
+  satPercent,
+} from '../../utils/color-names';
 
 import {
   toDegrees,
@@ -16,6 +26,12 @@ type Color = {
 };
 
 type Props = {
+  id?: string;
+  // What the colour is for ("Color", "Underglow Color"): the visible text in
+  // the row is a separate element and does not name the button.
+  label?: string;
+  // Id of an element with more to say, read after the button's name.
+  describedBy?: string;
   isSelected?: boolean;
   color: Color;
   setColor: (hue: number, sat: number) => void;
@@ -69,10 +85,14 @@ const ColorOuter = styled.div`
   );
 `;
 
-const ColorThumbnail = styled.div`
+// A button, so Tab reaches it and Enter or Space opens the picker. It was a
+// <div> with a click handler, which only a mouse could use.
+const ColorThumbnail = styled.button`
   display: inline-block;
+  box-sizing: content-box;
   height: 25px;
   width: 25px;
+  padding: 0;
   border-radius: 50%;
   border: 4px solid var(--border_color_cell);
   cursor: pointer;
@@ -130,6 +150,50 @@ const ColorHexContainer = styled.div`
   background: var(--bg_menu);
 `;
 
+// Keyboard controls under the gradient square, which only a mouse can use.
+// Each one sets the colour as it changes, so the keyboard lights up with it.
+const KeyboardControls = styled.div`
+  box-sizing: border-box;
+  width: 188px;
+  padding: 8px;
+  border: 4px solid var(--border_color_cell);
+  border-top: none;
+  background: var(--bg_menu);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--color_label);
+
+  label {
+    color: var(--color_label);
+  }
+
+  input[type='range'] {
+    width: 100%;
+    margin: 0 0 4px 0;
+    accent-color: var(--color_accent);
+  }
+`;
+
+const DoneButton = styled.button`
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--color_accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color_accent);
+  font-size: 14px;
+  cursor: pointer;
+  &:hover {
+    background: var(--color_accent);
+    color: var(--color_inside-accent);
+  }
+`;
+
+let pickerCount = 0;
+
 const ColorHexInput = styled.input`
   text-align: center;
   border: none;
@@ -151,6 +215,10 @@ export class ColorPicker extends Component<Props, State> {
   refWidth: number = 0;
   refHeight: number = 0;
   mouseDown: boolean = false;
+  idPrefix = `via-color-picker-${++pickerCount}`;
+  // Set when the keyboard controls changed the colour. Callers that only
+  // commit on mouse up (the per-key paint palette) are told on close.
+  keyboardChanged = false;
 
   state = {
     lensTransform: '',
@@ -162,9 +230,26 @@ export class ColorPicker extends Component<Props, State> {
   componentWillUnmount() {
     document.removeEventListener('mousedown', this.onDocumentClick);
     document.removeEventListener('click', this.onDocumentClick);
+    document.removeEventListener('focusin', this.onDocumentFocusIn);
   }
 
   componentDidUpdate({color}: {color: Color}, state: State) {
+    if (this.state.showPicker && !state.showPicker) {
+      // Opening moves focus into the picker, to the preset list.
+      document.getElementById(`${this.idPrefix}-preset`)?.focus();
+    }
+    if (
+      color !== this.props.color &&
+      (color.hue !== this.props.color.hue ||
+        color.sat !== this.props.color.sat) &&
+      document.activeElement?.id !== `${this.idPrefix}-hex`
+    ) {
+      // Keep the hex field in step with the sliders, unless it is being typed in.
+      const hexColorCode = getHex(this.props.color);
+      if (hexColorCode !== this.state.hexColorCode) {
+        this.setState({hexColorCode});
+      }
+    }
     if (
       this.ref &&
       this.state.showPicker &&
@@ -185,6 +270,7 @@ export class ColorPicker extends Component<Props, State> {
   componentDidMount() {
     document.addEventListener('click', this.onDocumentClick);
     document.addEventListener('mousedown', this.onDocumentClick);
+    document.addEventListener('focusin', this.onDocumentFocusIn);
   }
 
   // For the color picker uses a conical gradient
@@ -245,14 +331,67 @@ export class ColorPicker extends Component<Props, State> {
   };
 
   onThumbnailClick = () => {
+    if (this.state.showPicker) {
+      this.closePicker(false);
+      return;
+    }
     if (this.props.onOpen) {
       this.props.onOpen();
     }
+    this.keyboardChanged = false;
     this.setState({showPicker: true});
   };
 
+  closePicker = (returnFocus: boolean) => {
+    if (this.props.onClose) {
+      const {hue, sat} = this.getLinearHueSat(this.state.offset);
+      this.props.onClose(hue, sat);
+    }
+    if (this.keyboardChanged && this.props.onMouseUp) {
+      this.props.onMouseUp(this.props.color.hue, this.props.color.sat);
+    }
+    this.keyboardChanged = false;
+    this.mouseDown = false;
+    this.setState({
+      showPicker: false,
+      hexColorCode: getHex(this.props.color),
+    });
+    if (returnFocus) {
+      this.colorThumbnail.current?.focus();
+    }
+  };
+
+  setColorFromKeyboard = (hue: number, sat: number) => {
+    this.keyboardChanged = true;
+    this.props.setColor(hue, sat);
+  };
+
+  onPickerKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (evt) => {
+    if (evt.key === 'Escape') {
+      evt.preventDefault();
+      evt.stopPropagation();
+      this.closePicker(true);
+    }
+  };
+
+  // Moving focus out of the picker closes it, like clicking outside does.
+  // This listens for focus arriving elsewhere rather than for the picker's
+  // blur: tabbing past the last control on the page leaves the document
+  // first, so the blur has no target, and focus then reappears at the top.
+  onDocumentFocusIn = (evt: FocusEvent) => {
+    const target = evt.target as Node | null;
+    if (
+      this.state.showPicker &&
+      target &&
+      !this.pickerContainer.current?.contains(target) &&
+      !this.colorThumbnail.current?.contains(target)
+    ) {
+      this.closePicker(false);
+    }
+  };
+
   pickerContainer = React.createRef<HTMLDivElement>();
-  colorThumbnail = React.createRef<HTMLDivElement>();
+  colorThumbnail = React.createRef<HTMLButtonElement>();
 
   onDocumentClick = (evt: MouseEvent) => {
     if (
@@ -312,7 +451,13 @@ export class ColorPicker extends Component<Props, State> {
             .join('')}`;
         }
         const [h, s] = getHSV(hexString);
-        this.props.setColor(Math.round(255 * (h / 360)), Math.round(255 * s));
+        const [hue, sat] = [Math.round(255 * (h / 360)), Math.round(255 * s)];
+        this.setColorFromKeyboard(hue, sat);
+        announce(describeColor(hue, sat));
+        // The new colour, not this.props.color: the parent has not re-rendered
+        // with it yet.
+        this.setState({hexColorCode: getHex({hue, sat})});
+        return;
       }
       this.setState({hexColorCode: getHex(this.props.color)});
     }
@@ -326,12 +471,31 @@ export class ColorPicker extends Component<Props, State> {
     const lensTransform = `translate3d(${offset[0] - 5}px, ${
       offset[1] - 5
     }px, 0)`;
+    const {hue, sat} = this.props.color;
+    const {label} = this.props;
+    const description = describeColor(hue, sat);
+    const presetOptions = COLOR_PRESETS.map((preset, idx) => ({
+      value: idx,
+      label: preset.name,
+    }));
+    const preset = findPreset(hue, sat);
+    const presetValue = preset
+      ? presetOptions[COLOR_PRESETS.indexOf(preset)]
+      : null;
+    const id = this.idPrefix;
     return (
       <>
         <ColorPickerContainer>
           <ColorThumbnail
+            type="button"
+            id={this.props.id}
             ref={this.colorThumbnail}
             onClick={this.onThumbnailClick}
+            aria-label={label ? `${label}: ${description}` : description}
+            aria-haspopup="dialog"
+            aria-describedby={this.props.describedBy}
+            aria-expanded={this.state.showPicker}
+            aria-controls={this.state.showPicker ? `${id}-dialog` : undefined}
             style={{
               background: color,
               borderColor: !isSelected
@@ -342,19 +506,28 @@ export class ColorPicker extends Component<Props, State> {
           {this.state.showPicker && (
             <PickerContainer
               ref={this.pickerContainer}
+              id={`${id}-dialog`}
+              role="dialog"
+              aria-label={label || 'Color'}
               onMouseUp={this.onMouseUp}
+              onKeyDown={this.onPickerKeyDown}
             >
               <ColorHexContainer>
                 <ColorHexInput
                   type="text"
+                  id={`${id}-hex`}
+                  aria-label="Hex color code, Enter to apply"
                   value={this.state.hexColorCode}
                   onChange={this.handleHexChange}
                   onBlur={this.handleHexBlur}
                   onKeyDown={this.handleHexSubmit}
                 />
               </ColorHexContainer>
-              <ColorPreview style={{background: getRGB(this.props.color)}} />
-              <Container>
+              <ColorPreview
+                aria-hidden="true"
+                style={{background: getRGB(this.props.color)}}
+              />
+              <Container aria-hidden="true">
                 <ColorOuter
                   onMouseDown={this.onMouseDown}
                   onMouseMove={this.onMouseMove}
@@ -365,6 +538,51 @@ export class ColorPicker extends Component<Props, State> {
                   </ColorInner>
                 </ColorOuter>
               </Container>
+              <KeyboardControls>
+                <label htmlFor={`${id}-preset`}>Preset</label>
+                <AccentSelect
+                  id={`${id}-preset`}
+                  width={170}
+                  options={presetOptions}
+                  value={presetValue}
+                  placeholder={`Custom: ${description.split(',')[0]}`}
+                  onChange={(option) => {
+                    if (option) {
+                      const {hue, sat} = COLOR_PRESETS[option.value];
+                      this.setColorFromKeyboard(hue, sat);
+                    }
+                  }}
+                />
+                <label htmlFor={`${id}-hue`}>Hue</label>
+                <input
+                  type="range"
+                  id={`${id}-hue`}
+                  min={0}
+                  max={255}
+                  value={hue}
+                  aria-valuetext={`${hueName(hue)}, ${hueDegrees(hue)} degrees`}
+                  onChange={(evt) =>
+                    this.setColorFromKeyboard(+evt.target.value, sat)
+                  }
+                />
+                <label htmlFor={`${id}-sat`}>Saturation</label>
+                <input
+                  type="range"
+                  id={`${id}-sat`}
+                  min={0}
+                  max={255}
+                  value={sat}
+                  aria-valuetext={`${satPercent(sat)} percent${
+                    sat === 0 ? ', white' : ''
+                  }`}
+                  onChange={(evt) =>
+                    this.setColorFromKeyboard(hue, +evt.target.value)
+                  }
+                />
+                <DoneButton type="button" onClick={() => this.closePicker(true)}>
+                  Done
+                </DoneButton>
+              </KeyboardControls>
             </PickerContainer>
           )}
         </ColorPickerContainer>
@@ -376,9 +594,18 @@ export class ColorPicker extends Component<Props, State> {
 export const ArrayColorPicker: React.FC<{
   color: [number, number];
   setColor: Props['setColor'];
+  label?: string;
+  id?: string;
+  describedBy?: string;
 }> = (props) => {
-  const {color, setColor} = props;
+  const {color, setColor, label, id, describedBy} = props;
   return (
-    <ColorPicker color={{hue: color[0], sat: color[1]}} setColor={setColor} />
+    <ColorPicker
+      id={id}
+      label={label}
+      describedBy={describedBy}
+      color={{hue: color[0], sat: color[1]}}
+      setColor={setColor}
+    />
   );
 };

@@ -5,7 +5,7 @@ import {
   faLightbulb,
   faMicrochip,
 } from '@fortawesome/free-solid-svg-icons';
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import styled from 'styled-components';
 import {
   OverflowCell,
@@ -34,6 +34,30 @@ import {
 } from 'src/store/menusSlice';
 import {useTranslation} from 'react-i18next';
 import {isCustomMenuCommandContent} from 'src/utils/custom-menu';
+import {VisuallyHidden} from 'src/components/a11y/visually-hidden';
+import {announce} from 'src/components/a11y/announcer';
+import {
+  describeLightingKeys,
+  LightingKeys,
+  LightingKeysList,
+  LightingPowerToggle,
+  scopeLightingKeys,
+  useCustomMenuPolling,
+  useLightingKeys,
+} from 'src/components/a11y/lighting-keys';
+import {getSelectedDevicePath} from 'src/store/devicesSlice';
+import {
+  isLightingCommand,
+  lightingControlFor,
+  lightingScopeForIds,
+} from 'src/utils/lighting-keys';
+import {describeColor} from 'src/utils/color-names';
+import {shiftTo16Bit} from 'src/utils/keyboard-api';
+import {
+  submenuTabListProps,
+  submenuTabPanelProps,
+  submenuTabProps,
+} from 'src/components/a11y/submenu-tabs';
 
 type Category = {
   label: string;
@@ -112,13 +136,79 @@ function itemGenerator(
   }
 }
 
-const MenuComponent = React.memo((props: any) => (
-  <>
-    {props.elem.content
-      .flatMap((elem: any) => itemGenerator(elem, props))
-      .map((itemProps: any) => (
+// Dropdown options as [label, value], the way custom-control reads them.
+const optionPairs = (options: any[] = []): [string, number][] =>
+  options.map((option: [string, number] | string, idx: number) =>
+    typeof option === 'string' ? [option, idx] : [option[0], option[1] || idx],
+  );
+
+// A lighting effect dropdown whose value 0 turns the lights off ("None",
+// "All Off"): QMK's standard RGB matrix, RGB light and LED matrix menus.
+// Not the backlight's: its "Backlight Effect" list is Off/Breathing, and 0
+// only stops the breathing.
+const isPowerEffect = (item: any) =>
+  item.type === 'dropdown' &&
+  isCustomMenuCommandContent(item.content) &&
+  lightingControlFor(item.content[0])?.group === 'effect' &&
+  lightingControlFor(item.content[0])?.system === 'rgb' &&
+  optionPairs(item.options).some(
+    ([label, value]) =>
+      value === 0 && /^(none|off|all off|disabled?)$/i.test(label.trim()),
+  );
+
+const powerLabel = (item: any) =>
+  /rgblight/.test(item.content[0]) ? 'Underglow' : 'Lighting';
+
+// Every control in a menu, whatever its submenu or showIf.
+const flattenItems = (elem: any): any[] =>
+  'type' in elem
+    ? [elem]
+    : Array.isArray(elem.content)
+    ? elem.content.flatMap(flattenItems)
+    : [];
+
+const lightingDescription = (item: any, lighting?: LightingKeys) => {
+  const control = isCustomMenuCommandContent(item.content)
+    ? lightingControlFor(item.content[0])
+    : null;
+  return control
+    ? describeLightingKeys(lighting, control.system, [control.group])
+    : undefined;
+};
+
+const MenuComponent = React.memo((props: any) => {
+  const {t} = useTranslation();
+  const items = props.elem.content.flatMap((elem: any) =>
+    itemGenerator(elem, props),
+  );
+  const power = items.find(isPowerEffect);
+  return (
+    <>
+      {power && (
+        <LightingPowerToggle
+          id={`${power._id}-power`}
+          label={t(powerLabel(power))}
+          effect={props.selectedCustomMenuData[power.content[0]]?.[0]}
+          devicePath={props.devicePath}
+          commandId={power.content[0]}
+          setEffect={(value) =>
+            props.updateCustomMenuValue(
+              power.content[0],
+              ...power.content.slice(1),
+              value,
+            )
+          }
+          description={describeLightingKeys(
+            props.lighting,
+            lightingControlFor(power.content[0])!.system,
+            ['power'],
+          )}
+        />
+      )}
+      {items.map((itemProps: any) => (
         <VIACustomItem
           {...itemProps}
+          description={lightingDescription(itemProps, props.lighting)}
           updateValue={props.updateCustomMenuValue}
           updateRangeValue={props.updateCustomMenuRangeValue}
           rangeControls={props.rangeControls}
@@ -130,8 +220,9 @@ const MenuComponent = React.memo((props: any) => (
           }
         />
       ))}
-  </>
-));
+    </>
+  );
+});
 
 const MenuBuilder = (elem: any) => (props: any) => (
   <MenuComponent {...props} key={elem._id} elem={elem} />
@@ -186,12 +277,115 @@ export const Pane: React.FC<Props> = (props: any) => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const selectedCustomMenuData = useAppSelector(getSelectedCustomMenuData);
   const rangeControls = useAppSelector(getCustomRangeControls);
+  const devicePath = useAppSelector(getSelectedDevicePath);
+
+  // A lighting menu also lists the keyboard's lighting keys, and follows
+  // what they do: the keyboard is asked for these values every second.
+  const allItems = useMemo(
+    () => props.viaMenu.content.flatMap(flattenItems),
+    [props.viaMenu],
+  );
+  // It is a lighting menu if its controls use QMK's lighting ids, or, for a
+  // keyboard's own lighting menu (Wilba's, RAMA's), if it is called that.
+  // Buttons are not read back: they have no value to ask for.
+  const {pollIds, isLighting, scope} = useMemo(() => {
+    const valueIds = allItems
+      .filter(
+        (item: any) =>
+          isCustomMenuCommandContent(item.content) &&
+          ['range', 'dropdown', 'toggle', 'color'].includes(item.type),
+      )
+      .map((item: any) => item.content[0] as string);
+    const standard = valueIds.filter(isLightingCommand);
+    const isLighting =
+      standard.length > 0 ||
+      /\b(light|lighting|rgb|leds?|underglow|backlight)\b/i.test(
+        props.viaMenu.label,
+      );
+    return {
+      isLighting,
+      pollIds: !isLighting ? [] : standard.length ? standard : valueIds,
+      scope: lightingScopeForIds(standard),
+    };
+  }, [allItems, props.viaMenu.label]);
+  const allLighting = useLightingKeys(isLighting);
+  const lighting = useMemo(
+    () => scopeLightingKeys(allLighting, scope),
+    [allLighting, scope],
+  );
+
+  const describeChange = (id: string, from: number[] | undefined, to: number[]) => {
+    const item = allItems.find((i: any) => i.content?.[0] === id);
+    if (!item) {
+      return null;
+    }
+    const label = t(item.label);
+    switch (item.type) {
+      case 'dropdown': {
+        const pairs = optionPairs(item.options);
+        const name = (value: number) =>
+          t(pairs.find(([, v]) => v === value)?.[0] ?? String(value));
+        if (isPowerEffect(item)) {
+          const power = t(powerLabel(item));
+          if (to[0] === 0) {
+            return `${power} ${t('off')}`;
+          }
+          if (from && from[0] === 0) {
+            return `${power} ${t('on')}, ${name(to[0])}`;
+          }
+        }
+        return `${label}: ${name(to[0])}`;
+      }
+      case 'range': {
+        const max = item.options?.[1] ?? 255;
+        return `${label} ${max > 255 ? shiftTo16Bit([to[0], to[1]]) : to[0]}`;
+      }
+      case 'color':
+        return `${label}: ${describeColor(to[0], to[1])}`;
+      case 'toggle': {
+        const on = (item.options || [0, 1])[1];
+        const isOn = (Array.isArray(on) ? on : [on]).every(
+          (v: number, i: number) => v == to[i],
+        );
+        return `${label} ${isOn ? t('on') : t('off')}`;
+      }
+    }
+    return null;
+  };
+
+  // The control that has focus is left out: the screen reader already reads
+  // its new value or state.
+  const isFocused = (id: string) => {
+    const item = allItems.find((i: any) => i.content?.[0] === id);
+    const focused = document.activeElement?.id;
+    return (
+      !!item &&
+      !!focused &&
+      (focused === `${item._id}-control` || focused === `${item._id}-power`) &&
+      item.type !== 'color'
+    );
+  };
+
+  useCustomMenuPolling(pollIds, (changes) => {
+    const message = Object.entries(changes)
+      .filter(([id]) => !isFocused(id))
+      // Lights on or off first: it matters most.
+      .sort(([a], [b]) => Number(/_effect$/.test(b)) - Number(/_effect$/.test(a)))
+      .map(([id, {from, to}]) => describeChange(id, from, to))
+      .filter(Boolean)
+      .join('. ');
+    if (message) {
+      announce(message);
+    }
+  });
 
   const childProps = {
     ...props,
     selectedDefinition,
     selectedCustomMenuData,
     rangeControls,
+    devicePath,
+    lighting: isLighting ? lighting : undefined,
     updateCustomMenuValue: (command: string, ...rest: number[]) =>
       dispatch(updateCustomMenuValue(command, ...rest)),
     updateCustomMenuRangeValue: (command: string, value: number) =>
@@ -230,14 +424,29 @@ export const Pane: React.FC<Props> = (props: any) => {
     );
   }
 
+  const tabPrefix = `via-custom-menu-${props.viaMenu.label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')}`;
+  const selectedIdx = Math.max(
+    0,
+    menus.findIndex((menu) => menu.label === selectedCategory.label),
+  );
+
   return (
     <>
       <SubmenuOverflowCell>
-        <MenuContainer>
-          {menus.map((menu) => (
+        <MenuContainer {...submenuTabListProps(t(props.viaMenu.label))}>
+          {menus.map((menu, idx) => (
             <SubmenuRow
+              {...submenuTabProps(
+                tabPrefix,
+                idx,
+                menus.length,
+                selectedIdx,
+                (next) => setSelectedCategory(menus[next]),
+                (i) => !!menus[i].isHidden,
+              )}
               $selected={selectedCategory.label === menu.label}
-              onClick={() => !menu.isHidden && setSelectedCategory(menu)}
               key={menu.label}
               style={{
                 opacity: menu.isHidden ? 0.5 : 1,
@@ -250,8 +459,16 @@ export const Pane: React.FC<Props> = (props: any) => {
         </MenuContainer>
       </SubmenuOverflowCell>
       <OverflowCell>
-        <CustomPane>
-          <Container>{SelectedMenu(childProps)}</Container>
+        <CustomPane {...submenuTabPanelProps(tabPrefix, selectedIdx)}>
+          <Container>
+            {/* For browse-mode heading navigation (H), like the Keyboard
+                heading in the Keymap pane. */}
+            <VisuallyHidden as="h2">
+              {`${t(props.viaMenu.label)}: ${t(selectedCategory.label)}`}
+            </VisuallyHidden>
+            {SelectedMenu(childProps)}
+            {isLighting && <LightingKeysList lighting={lighting} />}
+          </Container>
         </CustomPane>
       </OverflowCell>
     </>

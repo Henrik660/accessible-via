@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import styled from 'styled-components';
 import {OverflowCell, SubmenuCell, SubmenuRow} from '../grid';
 import {CenterPane} from '../pane';
@@ -17,6 +17,18 @@ import {useAppSelector} from 'src/store/hooks';
 import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import type {FC} from 'react';
 import {useTranslation} from 'react-i18next';
+import {VisuallyHidden} from 'src/components/a11y/visually-hidden';
+import {
+  LightingKeysList,
+  scopeLightingKeys,
+  useLightingKeys,
+} from 'src/components/a11y/lighting-keys';
+import {lightingScopeForV2} from 'src/utils/lighting-keys';
+import {
+  submenuTabListProps,
+  submenuTabPanelProps,
+  submenuTabProps,
+} from 'src/components/a11y/submenu-tabs';
 
 export const Category = {
   General: {label: 'General', Menu: GeneralPane},
@@ -45,6 +57,15 @@ export const Pane: FC = () => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
 
   const [selectedCategory, setSelectedCategory] = useState(Category.General);
+  const allLighting = useLightingKeys();
+  const lighting = useMemo(
+    () =>
+      scopeLightingKeys(
+        allLighting,
+        lightingScopeForV2((selectedDefinition as any)?.lighting),
+      ),
+    [allLighting, selectedDefinition],
+  );
 
   const getMenus = () => {
     if (!isVIADefinitionV2(selectedDefinition)) {
@@ -73,14 +94,23 @@ export const Pane: FC = () => {
     ].filter(({Menu}) => !!Menu);
   };
 
+  const menus = getMenus();
+  const selectedIdx = Math.max(0, menus.indexOf(selectedCategory));
+
   return (
     <>
       <SubmenuCell>
-        <MenuContainer>
-          {getMenus().map((menu) => (
+        <MenuContainer {...submenuTabListProps(t('Lighting'))}>
+          {menus.map((menu, idx) => (
             <SubmenuRow
+              {...submenuTabProps(
+                'via-lighting',
+                idx,
+                menus.length,
+                selectedIdx,
+                (next) => setSelectedCategory(menus[next]),
+              )}
               $selected={selectedCategory === menu}
-              onClick={() => setSelectedCategory(menu)}
               key={menu.label}
             >
               {t(menu.label)}
@@ -89,9 +119,13 @@ export const Pane: FC = () => {
         </MenuContainer>
       </SubmenuCell>
       <OverflowCell>
-        <LightingPane>
+        <LightingPane {...submenuTabPanelProps('via-lighting', selectedIdx)}>
           <Container>
+            <VisuallyHidden as="h2">
+              {`${t('Lighting')}: ${t(selectedCategory.label)}`}
+            </VisuallyHidden>
             <selectedCategory.Menu />
+            <LightingKeysList lighting={lighting} />
           </Container>
         </LightingPane>
       </OverflowCell>

@@ -34,19 +34,34 @@ type ControlMeta = [
 type AdvancedControlProps = Props & {meta: ControlMeta};
 
 export const VIACustomItem = React.memo(
-  (props: VIACustomControlProps & {_id: string}) => {
+  (props: VIACustomControlProps & {_id: string; description?: string}) => {
     const {t} = useTranslation();
+    // The visible label is tied to its control, so it names it and clicking
+    // it focuses it. Buttons and plain text have their own wording.
+    const controlId = `${props._id}-control`;
+    const labelled =
+      'type' in props && !['label', 'button', 'color-palette'].includes(props.type);
+    // Extra detail read after the control, e.g. the keyboard keys that change
+    // a lighting setting. Hidden: the lighting pane lists them visibly.
+    const descriptionId = props.description ? `${props._id}-keys` : undefined;
     return (
       <ControlRow id={props._id}>
-        <Label>{t(props.label)}</Label>
+        <Label htmlFor={labelled ? controlId : undefined}>{t(props.label)}</Label>
         <Detail>
           {'type' in props ? (
             <VIACustomControl
               {...props}
+              controlId={controlId}
+              describedBy={descriptionId}
               value={props.value && Array.from(props.value)}
             />
           ) : (
             props.content
+          )}
+          {descriptionId && (
+            <span id={descriptionId} hidden>
+              {props.description}
+            </span>
           )}
         </Detail>
       </ControlRow>
@@ -62,7 +77,8 @@ type ControlGetSet = {
   menuData: Record<string, number[] | number[][]>;
 };
 
-type VIACustomControlProps = VIAItem & ControlGetSet;
+type VIACustomControlProps = VIAItem &
+  ControlGetSet & {controlId?: string; describedBy?: string};
 
 const boxOrArr = <N extends any>(elem: N | N[]) =>
   Array.isArray(elem) ? elem : [elem];
@@ -94,7 +110,7 @@ const decodeNullTerminatedUTF8 = (value?: number[]) => {
 
 const VIACustomControl = (props: VIACustomControlProps) => {
   const {t} = useTranslation();
-  const {content, type, options, value} = props as any;
+  const {content, type, options, value, controlId, describedBy} = props as any;
   const [name, ...command] = content;
   // The row's visible label is a separate element; give it to the control.
   const label = props.label ? t(props.label) : undefined;
@@ -137,7 +153,9 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       );
       return (
         <AccentRange
+          id={controlId}
           aria-label={label}
+          aria-describedby={describedBy}
           min={bounds.min}
           max={bounds.max}
           value={getRangeValue(props.value, options[1])}
@@ -148,6 +166,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
     case 'keycode': {
       return (
         <PelpiKeycodeInput
+          id={controlId}
           label={label}
           value={shiftTo16Bit([props.value[0], props.value[1]])}
           meta={{}}
@@ -161,6 +180,7 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       const toggleOptions: any[] = options || [0, 1];
       return (
         <AccentSlider
+          id={controlId}
           label={label}
           isChecked={valueIsChecked(toggleOptions[1], props.value)}
           onChange={(val) =>
@@ -187,7 +207,9 @@ const VIACustomControl = (props: VIACustomControlProps) => {
       return (
         <AccentSelect
           /*width={250}*/
+          id={controlId}
           aria-label={label}
+          aria-describedby={describedBy}
           onChange={(option: any) =>
             option && props.updateValue(name, ...command, +option.value)
           }
@@ -199,6 +221,9 @@ const VIACustomControl = (props: VIACustomControlProps) => {
     case 'color': {
       return (
         <ArrayColorPicker
+          id={controlId}
+          label={label}
+          describedBy={describedBy}
           color={props.value as [number, number]}
           setColor={(hue, sat) => props.updateValue(name, ...command, hue, sat)}
         />
