@@ -46,6 +46,35 @@ example "Row 4 key 12 on the Windows layout set to Caps Lock."
 Layers are named after what they do, for example "Windows layout" or "Mac Fn
 layer". Keychron keyboards also say which Mac/Windows mode they are set to.
 
+LIGHTING
+
+If the keyboard has lighting, Configure has a Lighting tab. Every control is
+reached with Tab, and every change goes to the keyboard at once, as in Vial.
+On a Keychron V6 Max the controls are:
+
+  Lighting          toggle button, "pressed" while the lights are on.
+                    Space turns them off, or back on with the same effect.
+  Brightness        slider
+  Effect            combo box. Up and Down switch the effect straight away,
+                    with no Enter to confirm.
+  Effect Speed      slider, only for effects that move
+  Color             button that says the colour. Enter opens a picker:
+                    QMK's named colours, hue and saturation sliders, and a
+                    hex code. Escape closes it.
+
+Each control's description names the keys on the keyboard that change it,
+for example "Brightness up: Fn + W". After the controls, a "Lighting keys"
+list (press H to reach its heading) has all of them, for every layout, found
+in the keymap: "Lighting on or off: Fn + knob press; Fn + Tab".
+
+While the Lighting tab is open, the app reads the lighting settings from the
+keyboard every second. Press a lighting key on the keyboard and you hear
+"Lighting off" or "Brightness 104", and the controls show the new values.
+
+Other keyboards get what fits them: on an underglow keyboard the toggle is
+called Underglow, a single-colour backlight has no on/off toggle, and a
+keyboard without lighting has no Lighting tab.
+
 TIP: navigate with a second keyboard. Changes are written to the keyboard
 immediately, so remapping a key you navigate with can stop that keyboard
 from working for navigation partway through.

@@ -13,6 +13,17 @@ What it adds:
 - Layers are named after what they do ("Windows layout", "Mac Fn layer"), and
   layer keys say in plain words what holding or tapping them does. Keychron
   keyboards also say which Mac/Windows mode they are in.
+- The Lighting tab works like Vial: every control is on Tab and every change
+  goes to the keyboard at once. Lighting on or off is a toggle button,
+  effects change as you arrow through them, and colours are picked by name or
+  with hue and saturation sliders.
+- Each lighting control names the keys on the keyboard that change it
+  ("Brightness up: Fn + W"), and a "Lighting keys" list has all of them, found
+  in the keymap. While the tab is open it follows the keyboard: press a
+  lighting key and you hear "Lighting off" or "Brightness 104".
+- What the Lighting tab offers depends on the keyboard: underglow, single-colour
+  backlight, both, or the maker's own lighting menu each get the controls and
+  names that fit, and a keyboard without lighting has no Lighting tab.
 - A "Connecting a keyboard" section says what happened after Authorize device,
   and loads a keyboard's VIA definition file when VIA doesn't know the keyboard.
 - Fixes for VIA bugs that left keyboards unconnected: a device that never
