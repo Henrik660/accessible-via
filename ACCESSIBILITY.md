@@ -100,6 +100,7 @@ followed by the QMK code:
 | Switch to layer 0, Mac layout | Turns off all other layers except the base layer. TO(0) |
 | Set base layer to layer 2, Windows layout | Like a Mac/Windows switch. Lasts until power off. DF(2) |
 | Space, or hold for layer 1, Mac Fn layer | Tap for Space, hold for the layer. LT(1,KC_SPC) |
+| Hold for layer 1, Mac Fn layer, with Ctrl | On only while held, with Ctrl held too. LM(1,MOD_LCTL) |
 | Fn1: hold for layer 1, Mac Fn layer | Held together with Fn2, gives layer 3 instead. FN_MO13 |
 
 VIA lists layer keys for layers 0 to 9. Keys for layers your keyboard doesn't
@@ -125,6 +126,22 @@ The categories (Basic, Media, Macro, Layers, Special, Lighting) are tabs before
 the list. In **Special**, the last button, **Any**, opens a dialog where you can
 type any QMK keycode, such as `KC_F13` or `LT(1,KC_SPC)`. Enter confirms and
 Escape cancels.
+
+Keys that send a modifier along with them are named in words, like every other
+key:
+
+| You type in Any | The key is called |
+|---|---|
+| `LCTL(KC_C)` | Ctrl + C |
+| `LCTL(LSFT(KC_ESC))` | Ctrl + Shift + Esc |
+| `RALT(KC_E)` | Right Alt + E |
+| `MEH(KC_A)` | Ctrl + Shift + Alt + A |
+| `MT(MOD_LCTL,KC_A)` | A, or hold for Ctrl (description: "Tap for A, hold for Ctrl.") |
+| `OSM(MOD_LSFT)` | Next key with Shift |
+
+The description ends with the QMK code as VIA writes it, which can be a
+shorter alias than the one you typed: `C(KC_C)` for `LCTL(KC_C)`. VIA doesn't
+accept QMK's mod-tap shorthand `LCTL_T(KC_A)`; type `MT(MOD_LCTL,KC_A)`.
 
 Layers are a group of toggle buttons ("Layer 0 pressed"), and the sections
 (Keymap, Layouts, Lighting, Macros, Save + Load) are tabs on the left.
@@ -245,7 +262,10 @@ macro recorder also capture key presses, from every keyboard.
   this, a screen reader announced only "OK, button".
 * `src/utils/spoken-keycode.ts` — readable names for keycodes: symbols as
   words, two-legend keys by their unshifted legend, "Keypad" prefixes, and
-  descriptions with the QMK code.
+  descriptions with the QMK code. Keys with modifiers are named in words
+  ("Ctrl + Shift + Esc", "A, or hold for Ctrl", "Next key with Shift") from
+  the modifier mask, rather than read out as VIA's code, which picks the
+  shortest alias and came out as "C(S(Escape))".
 * `src/utils/a11y-keyboard.ts` — rows by physical position, nearest key
   above or below, and focus handoff between the grid and the keycode list.
 * The keycode picker (`keycode.tsx`): real buttons with one tab stop for the

@@ -141,11 +141,22 @@ export const describeLayerCode = (
   const tap = code.match(/^LT\((\d+),\s*([A-Z0-9_]+)\)$/);
   if (tap) {
     const n = Number(tap[1]);
-    const basic = findBasicKeycode(tap[2], keycodeLUT);
-    const tapped = basic ? spokenNameForKeycode(basic) : tap[2].replace('KC_', '');
+    const tapped = speakBasicCode(tap[2], keycodeLUT);
     return finish(
       `${tapped}, or hold for ${ref(n)}`,
       `Tap for ${tapped}, hold for the layer.`,
+      [n],
+    );
+  }
+
+  const layerMod = code.match(/^LM\((\d+),\s*([A-Z_|\s]+)\)$/);
+  const layerMods = layerMod && parseModMasks(layerMod[2]);
+  if (layerMod && layerMods) {
+    const n = Number(layerMod[1]);
+    const mods = speakMods(layerMods, keycodeLUT);
+    return finish(
+      `Hold for ${ref(n)}, with ${mods}`,
+      `On only while held, with ${mods} held too.`,
       [n],
     );
   }
@@ -266,6 +277,147 @@ const findBasicKeycode = (code: string, keycodeLUT: KeycodeLUT) => {
   return keycodesList.find((k) => k.code === code);
 };
 
+const speakBasicCode = (code: string, keycodeLUT: KeycodeLUT) => {
+  const basic = findBasicKeycode(code, keycodeLUT);
+  return basic ? spokenNameForKeycode(basic) : code.replace('KC_', '');
+};
+
+// Keys that send a modifier with them. VIA writes these as QMK code, and
+// picks the shortest alias, so Ctrl + C appears as "C(KC_C)" and Ctrl +
+// Shift + Esc as "C(S(KC_ESC))". They are named in words instead, the way
+// every other key is: "Ctrl + Shift + Esc".
+//
+// QMK's 5-bit modifier mask: Ctrl 1, Shift 2, Alt 4, GUI 8, plus 0x10 when
+// they are the right-hand ones.
+const MOD_ALIASES: Record<string, number> = {
+  LCTL: 0x01,
+  C: 0x01,
+  LSFT: 0x02,
+  S: 0x02,
+  LALT: 0x04,
+  A: 0x04,
+  LOPT: 0x04,
+  LGUI: 0x08,
+  LCMD: 0x08,
+  LWIN: 0x08,
+  G: 0x08,
+  RCTL: 0x11,
+  RSFT: 0x12,
+  RALT: 0x14,
+  ALGR: 0x14,
+  ROPT: 0x14,
+  RGUI: 0x18,
+  RCMD: 0x18,
+  RWIN: 0x18,
+  C_S: 0x03,
+  LCS: 0x03,
+  LCA: 0x05,
+  LSA: 0x06,
+  LCG: 0x09,
+  SGUI: 0x0a,
+  SCMD: 0x0a,
+  SWIN: 0x0a,
+  LSG: 0x0a,
+  LAG: 0x0c,
+  LCAG: 0x0d,
+  MEH: 0x07,
+  HYPR: 0x0f,
+  RCS: 0x13,
+  RSA: 0x16,
+  SAGR: 0x16,
+  RSG: 0x1a,
+  RAG: 0x1c,
+};
+
+// The MOD_ names in MT(), OSM() and LM(). VIA lists a right-hand modifier
+// as "MOD_LCTL | MOD_RCTL"; OR-ing the masks still gives the right answer.
+const MOD_MASKS: Record<string, number> = {
+  MOD_LCTL: 0x01,
+  MOD_LSFT: 0x02,
+  MOD_LALT: 0x04,
+  MOD_LGUI: 0x08,
+  MOD_RCTL: 0x11,
+  MOD_RSFT: 0x12,
+  MOD_RALT: 0x14,
+  MOD_RGUI: 0x18,
+  MOD_MEH: 0x07,
+  MOD_HYPR: 0x0f,
+};
+
+const parseModMasks = (list: string): number | null => {
+  let mask = 0;
+  for (const part of list.split('|').map((p) => p.trim())) {
+    if (!(part in MOD_MASKS)) {
+      return null;
+    }
+    mask |= MOD_MASKS[part];
+  }
+  return mask & 0x0f ? mask : null;
+};
+
+// "Ctrl + Shift", named after the modifier keys themselves ("Left Ctrl"
+// becomes "Ctrl"), so whatever names those keys get, these get too.
+const speakMods = (mask: number, keycodeLUT: KeycodeLUT) => {
+  const side = mask & 0x10 ? 'R' : 'L';
+  return (
+    [
+      [0x01, 'CTL'],
+      [0x02, 'SFT'],
+      [0x04, 'ALT'],
+      [0x08, 'GUI'],
+    ] as const
+  )
+    .filter(([bit]) => mask & bit)
+    .map(([, key]) => {
+      const name = speakBasicCode(`KC_${side}${key}`, keycodeLUT);
+      return side === 'L' ? name.replace(/^Left /, '') : name;
+    })
+    .join(' + ');
+};
+
+export const describeModifierCode = (
+  code: string,
+  keycodeLUT?: KeycodeLUT,
+): {name: string; description: string} | null => {
+  // C(KC_C), C(S(KC_ESC)), MEH(KC_A), RALT(KC_E)
+  const wrapped = code.match(/^((?:[A-Z_]+\()+)(KC_[A-Z0-9_]+)\)+$/);
+  if (wrapped) {
+    let mask = 0;
+    for (const alias of wrapped[1].split('(').filter(Boolean)) {
+      if (!(alias in MOD_ALIASES)) {
+        return null;
+      }
+      mask |= MOD_ALIASES[alias];
+    }
+    const key = speakBasicCode(wrapped[2], keycodeLUT);
+    return {name: `${speakMods(mask, keycodeLUT)} + ${key}`, description: code};
+  }
+
+  // MT(MOD_LCTL,KC_A): QMK's mod-tap, LCTL_T(KC_A).
+  const modTap = code.match(/^MT\(([A-Z_|\s]+),\s*(KC_[A-Z0-9_]+)\)$/);
+  const tapMods = modTap && parseModMasks(modTap[1]);
+  if (modTap && tapMods) {
+    const key = speakBasicCode(modTap[2], keycodeLUT);
+    const mods = speakMods(tapMods, keycodeLUT);
+    return {
+      name: `${key}, or hold for ${mods}`,
+      description: `Tap for ${key}, hold for ${mods}. ${code}`,
+    };
+  }
+
+  // OSM(MOD_LSFT): one-shot modifier.
+  const oneShot = code.match(/^OSM\(([A-Z_|\s]+)\)$/);
+  const oneShotMods = oneShot && parseModMasks(oneShot[1]);
+  if (oneShot && oneShotMods) {
+    const mods = speakMods(oneShotMods, keycodeLUT);
+    return {
+      name: `Next key with ${mods}`,
+      description: `Press, then the next key is sent with ${mods}. Hold it to use it as ${mods}. ${code}`,
+    };
+  }
+  return null;
+};
+
 // "LT(1,KC_SPC)" -> "LT(1, Space)", "LCTL_T(KC_A)" -> "LCTL T(A)".
 const speakCompositeCode = (code: string, keycodeLUT: KeycodeLUT) =>
   code
@@ -320,6 +472,10 @@ export function describeByte(
   if (basic) {
     const name = spokenNameForKeycode(basic, ctx);
     return {name, description: describeKeycode(basic, name, ctx), code};
+  }
+  const modifierKey = describeModifierCode(code, keycodeLUT);
+  if (modifierKey) {
+    return {...modifierKey, code};
   }
   const name = speakCompositeCode(code, keycodeLUT);
   return {name, description: name === code ? '' : code, code};
